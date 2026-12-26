@@ -1,0 +1,1483 @@
+package com.fctools.matchdaysiu.model
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.fctools.matchdaysiu.common.blobSecond
+import com.fctools.matchdaysiu.common.blobThird
+import com.fctools.matchdaysiu.common.mixToward
+import com.fctools.matchdaysiu.common.palette
+import com.fctools.matchdaysiu.common.setWallpaperAccent
+import com.fctools.matchdaysiu.common.t
+import com.fctools.matchdaysiu.common.tintedPalette
+import com.fctools.matchdaysiu.common.wallPalette
+import com.fctools.matchdaysiu.common.withAlpha
+import com.fctools.matchdaysiu.data.DataRepository
+import com.fctools.matchdaysiu.data.McCacheEntry
+import com.fctools.matchdaysiu.data.McCardEntry
+import com.fctools.matchdaysiu.data.McClubFile
+import com.fctools.matchdaysiu.data.McClubTeam
+import com.fctools.matchdaysiu.data.McEvent
+import com.fctools.matchdaysiu.data.McLiveCache
+import com.fctools.matchdaysiu.data.McMarketFile
+import com.fctools.matchdaysiu.data.McMarketPlayer
+import com.fctools.matchdaysiu.data.McMatch
+import com.fctools.matchdaysiu.data.McNamesFile
+import com.fctools.matchdaysiu.data.McNewsFile
+import com.fctools.matchdaysiu.data.McNewsItem
+import com.fctools.matchdaysiu.data.McSnapshot
+import com.fctools.matchdaysiu.data.McSquadTeam
+import com.fctools.matchdaysiu.data.McSquadsFile
+import com.fctools.matchdaysiu.data.McStandingRow
+import com.fctools.matchdaysiu.data.McTeamNews
+import com.fctools.matchdaysiu.data.McTeamRef
+import com.fctools.matchdaysiu.data.McTeamStats
+import com.fctools.matchdaysiu.data.McTeamStatsFile
+import com.fctools.matchdaysiu.data.McTransferTeam
+import com.fctools.matchdaysiu.data.McTransfersFile
+import com.fctools.matchdaysiu.data.McZhNamesFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.Normalizer
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+const val HOME_CARDS_KEY = "homeCards"
+val HOME_CARDS: List<String> = listOf("next", "last", "standing", "scorers", "squad", "quick")
+val MODULES: List<String> = listOf("home", "fixtures", "standings", "squad", "teamdata", "club", "news", "settings")
+const val DOCK_MIN = 2
+const val DOCK_MAX = 5
+
+class AppStore private constructor() {
+    companion object {
+        private val INSTANCE = AppStore()
+        fun get(): AppStore = INSTANCE
+
+        fun parseIso(s: String?): Long? {
+            if (s.isNullOrEmpty()) return null
+            return try {
+                Instant.parse(s).toEpochMilli()
+            } catch (e: Exception) {
+                try {
+                    OffsetDateTime.parse(s).toInstant().toEpochMilli()
+                } catch (e2: Exception) {
+                    null
+                }
+            }
+        }
+    }
+
+    // ---------- reactive state ----------
+    var ready by mutableStateOf(false)
+    var failed by mutableStateOf("")
+    var module by mutableStateOf("home")
+    var contentTop by mutableStateOf(0)
+    var contentBottom by mutableStateOf(0)
+    var homeId by mutableStateOf("83")
+    var lang by mutableStateOf("zh")
+    var theme by mutableStateOf("paper")
+    var customBg by mutableStateOf("#EEF3E8")
+    var frosted by mutableStateOf(true)
+    var glass by mutableStateOf(2)
+    var glassStrength by mutableStateOf(62)
+    var cardOpacity by mutableStateOf(100)
+    var effectMode by mutableStateOf("synthetic")
+    var imStyle by mutableStateOf(1)
+    var homeCards by mutableStateOf<List<String>>(emptyList())
+    var dockModules by mutableStateOf<List<String>>(emptyList())
+    var dockStyle by mutableStateOf("float")
+    var dockCollapsed by mutableStateOf(false)
+    var notifyMatch by mutableStateOf(true)
+    var notifyScore by mutableStateOf(true)
+    var notifyNews by mutableStateOf(false)
+    var quietStart by mutableStateOf(23)
+    var quietEnd by mutableStateOf(7)
+    var autoTheme by mutableStateOf(false)
+    var netRefresh by mutableStateOf(true)
+    var refreshMinutes by mutableStateOf(10)
+    var proxy by mutableStateOf("")
+    var provider by mutableStateOf("espn")
+    var mirror by mutableStateOf("")
+    var fdToken by mutableStateOf("")
+    var tsdbKey by mutableStateOf("123")
+    var bgUri by mutableStateOf("")
+    var fontScale by mutableStateOf(1f)
+    var bgVeilStrength by mutableStateOf(62)
+    var glow by mutableStateOf(false)
+    var nickname by mutableStateOf("")
+    var avatarUri by mutableStateOf("")
+    var avatarPreset by mutableStateOf("")
+    var quickHidden by mutableStateOf<List<String>>(emptyList())
+    var pendingMatchId by mutableStateOf("")
+    var settingsPage by mutableStateOf("")
+    var overlayDepth by mutableStateOf(0)
+    var wallAccent by mutableStateOf("#0A59F7")
+    var wallSoft by mutableStateOf("#E8F0FE")
+    var wallHero by mutableStateOf("#0B2B5B")
+    var followIds by mutableStateOf<List<String>>(emptyList())
+    var favMatches by mutableStateOf<List<String>>(emptyList())
+    var favNews by mutableStateOf<List<String>>(emptyList())
+    var liveAt by mutableStateOf("")
+    var liveAtMs by mutableStateOf(0L)
+    var liveNote by mutableStateOf("")
+    var refreshing by mutableStateOf(false)
+    var teamPicker by mutableStateOf(false)
+    var layout by mutableStateOf("compact")
+    var widthVp by mutableStateOf(360)
+    var heightVp by mutableStateOf(780)
+    var readNews by mutableStateOf<List<String>>(emptyList())
+    var homeMatches by mutableStateOf<List<McMatch>>(emptyList())
+    var liveMatches by mutableStateOf<Map<String, McMatch>>(emptyMap())
+    var liveStandings by mutableStateOf<Map<String, List<McStandingRow>>>(emptyMap())
+    var liveNews by mutableStateOf<List<McNewsItem>>(emptyList())
+    var newsItems by mutableStateOf<List<McNewsItem>>(emptyList())
+    var photos by mutableStateOf<Map<String, String>>(emptyMap())
+    var monthsVersion by mutableStateOf(0)
+
+    // ---------- plain data ----------
+    var snapshot: McSnapshot = McSnapshot()
+    var squads: McSquadsFile = McSquadsFile()
+    var clubs: McClubFile = McClubFile()
+    var transfers: McTransfersFile = McTransfersFile()
+    var stats: McTeamStatsFile = McTeamStatsFile()
+    var newsFile: McNewsFile = McNewsFile()
+    var market: McMarketFile = McMarketFile()
+    var cardIndex: Map<String, McCardEntry> = emptyMap()
+    var names: McNamesFile = McNamesFile()
+    var zhNames: McZhNamesFile = McZhNamesFile()
+
+    var ctx: Context? = null
+        private set
+    private var prefs: android.content.SharedPreferences? = null
+    private var settingsLoaded = false
+    private var initJob: Job? = null
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val teamIndex = HashMap<String, McTeamRef>()
+    private var matchCache: List<McMatch> = emptyList()
+    private var matchDirty = true
+    private val loadedMonths = HashMap<String, Boolean>()
+    private var monthMatches by mutableStateOf<List<McMatch>>(emptyList())
+    private var timelineData by mutableStateOf<Map<String, List<McEvent>>?>(null)
+    private var timelineLoading = false
+    private var slimData = false
+    private val photoLoadedShards = HashSet<Int>()
+
+    private var customCache: com.fctools.matchdaysiu.common.McPalette? = null
+    private var customCacheKey = ""
+    private var wallPaletteCache: com.fctools.matchdaysiu.common.McPalette? = null
+
+    private var homeUpCache: McMatch? = null
+    private var homeUpKey = ""
+    private var homeLastCache: McMatch? = null
+    private var homeLastKey = ""
+    private var standingsCache = HashMap<String, List<McStandingRow>>()
+    private var standingsVersion = 0
+    private var matchVersion by mutableStateOf(0)
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val uncollapse = Runnable { dockCollapsed = false }
+    private val monthFmt = DateTimeFormatter.ofPattern("yyyy-MM")
+
+    // ---------- init ----------
+    fun init(context: Context) {
+        val app = context.applicationContext
+        ctx = app
+        if (prefs == null) {
+            prefs = app.getSharedPreferences("matchday", Context.MODE_PRIVATE)
+        }
+        if (initJob?.isActive == true) return
+        initJob = scope.launch {
+            failed = ""
+            ready = false
+            try {
+                val loaded = withContext(Dispatchers.IO) { loadAll(app) }
+                snapshot = loaded.snapshot
+                snapshot.standings = loaded.standings
+                slimData = true
+                loadedMonths.clear()
+                loadedMonths.putAll(loaded.initialLoaded)
+                monthMatches = loaded.initialMonthMatches
+                squads = loaded.squads
+                clubs = loaded.clubs
+                transfers = loaded.transfers
+                market = loaded.market
+                names = loaded.names
+                zhNames = loaded.zhNames
+                cardIndex = loaded.cards
+                stats = loaded.stats
+                newsFile = loaded.newsFile
+                timelineData = null
+                photoLoadedShards.clear()
+                photos = emptyMap()
+                liveMatches = emptyMap()
+                liveStandings = emptyMap()
+                liveNews = emptyList()
+                liveAt = ""
+                liveAtMs = 0L
+                liveAt = ""
+                timelineLoading = false
+                matchDirty = true
+                homeUpKey = ""
+                homeLastKey = ""
+                standingsCache = HashMap()
+                ready = true
+                rebuildIndex()
+                val teams = snapshot.home_teams ?: emptyList()
+                if (teams.isNotEmpty()) {
+                    val preferred = snapshot.default_home_id ?: teams[0].team_id ?: "83"
+                    setHome(preferred)
+                }
+                try {
+                    File(app.filesDir, "background.img").let { if (it.exists()) bgUri = it.absolutePath }
+                } catch (e: Exception) {
+                    bgUri = ""
+                }
+                settingsLoaded = true
+                loadLiveCache()
+                loadNews()
+                loadSettings()
+            } catch (e: Exception) {
+                failed = e.message ?: "load failed"
+                ready = false
+            }
+        }
+    }
+
+    private data class Loaded(
+        val snapshot: McSnapshot,
+        val standings: Map<String, List<McStandingRow>>,
+        val initialLoaded: Map<String, Boolean>,
+        val initialMonthMatches: List<McMatch>,
+        val squads: McSquadsFile,
+        val clubs: McClubFile,
+        val transfers: McTransfersFile,
+        val market: McMarketFile,
+        val names: McNamesFile,
+        val zhNames: McZhNamesFile,
+        val cards: Map<String, McCardEntry>,
+        val stats: McTeamStatsFile,
+        val newsFile: McNewsFile,
+    )
+
+    private fun safeRead(name: String, block: () -> Unit): Unit {
+        try {
+            block()
+        } catch (e: Exception) {
+            // ignore optional blocks like harmony does
+        }
+    }
+
+    private fun loadAll(context: Context): Loaded {
+        val meta = DataRepository.readMeta(context)
+        val standings = DataRepository.readStandings(context)
+        val all = meta.months ?: emptyList()
+        val counts = meta.month_counts ?: emptyMap()
+        val now = LocalDate.now()
+        val current = YearMonth.from(now).format(monthFmt)
+        val prev = YearMonth.from(now).minusMonths(1).format(monthFmt)
+        val next = YearMonth.from(now).plusMonths(1).format(monthFmt)
+        val wanted = ArrayList<String>()
+        if (all.contains(current)) wanted.add(current)
+        if (all.contains(next)) wanted.add(next)
+        if (all.contains(prev)) wanted.add(prev)
+        if (wanted.isEmpty() && all.isNotEmpty()) wanted.add(all[0])
+        val loaded = LinkedHashMap<String, Boolean>()
+        val rows = ArrayList<McMatch>()
+        for (month in wanted) {
+            if (counts.containsKey(month) && !loaded.containsKey(month)) {
+                try {
+                    rows.addAll(DataRepository.readMonth(context, month))
+                    loaded[month] = true
+                } catch (e: Exception) {
+                    // ignore broken month
+                }
+            }
+        }
+        rows.sortWith(compareBy { it.start_utc ?: "" })
+        var squads = McSquadsFile()
+        safeRead("squads") { squads = DataRepository.readSquads(context) }
+        var clubs = McClubFile()
+        safeRead("clubs") { clubs = DataRepository.readClubs(context) }
+        var transfers = McTransfersFile()
+        safeRead("transfers") { transfers = DataRepository.readTransfers(context) }
+        var market = McMarketFile()
+        safeRead("market") { market = DataRepository.readMarket(context) }
+        var names = McNamesFile()
+        safeRead("names") { names = DataRepository.readNames(context) }
+        var zhNames = McZhNamesFile()
+        safeRead("zhNames") { zhNames = DataRepository.readZhNames(context) }
+        var cards: Map<String, McCardEntry> = emptyMap()
+        safeRead("cards") { cards = DataRepository.readCards(context) }
+        var stats = McTeamStatsFile()
+        safeRead("stats") { stats = DataRepository.readTeamStats(context) }
+        var newsFile = McNewsFile()
+        safeRead("news") { newsFile = DataRepository.readNews(context) }
+        return Loaded(meta, standings, loaded, rows, squads, clubs, transfers, market, names, zhNames, cards, stats, newsFile)
+    }
+
+    // ---------- months / matches ----------
+    private fun monthKeyOf(date: LocalDate): String = YearMonth.from(date).format(monthFmt)
+
+    fun months(): List<String> = snapshot.months ?: emptyList()
+
+    fun monthCount(month: String): Int = (snapshot.month_counts ?: emptyMap())[month] ?: 0
+
+    fun totalMatches(): Int {
+        if (slimData) return snapshot.total_matches ?: monthMatches.size
+        return (snapshot.matches ?: emptyList()).size
+    }
+
+    fun dataStampText(): String {
+        if (liveAtMs > 0 && liveAt.isNotEmpty()) {
+            return "${t("实时数据 · 截至", "Live data · updated")} $liveAt"
+        }
+        val snap = snapshot.generated_local ?: ""
+        if (snap.isNotEmpty()) {
+            return "${t("内嵌快照 ·", "Bundled snapshot ·")} $snap"
+        }
+        return t("内嵌快照", "Bundled snapshot")
+    }
+
+    fun hasMonth(month: String): Boolean = loadedMonths[month] == true
+
+    fun monthsLoaded(): Int = loadedMonths.size
+
+    fun ensureMonths(list: List<String>): Int {
+        if (!slimData) return monthMatches.size
+        val c = ctx ?: return 0
+        var added = 0
+        var current = monthMatches
+        for (month in list) {
+            if (loadedMonths[month] == true || snapshot.month_counts?.containsKey(month) != true) continue
+            try {
+                val rows = DataRepository.readMonth(c, month)
+                current = current + rows
+                loadedMonths[month] = true
+                added += rows.size
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+        if (added > 0) {
+            monthMatches = current.sortedBy { it.start_utc ?: "" }
+            invalidateMatches()
+            recomputeHome()
+            monthsVersion += 1
+        }
+        return added
+    }
+
+    fun ensureAllMonths() {
+        if (!slimData) return
+        val all = months()
+        if (monthsLoaded() >= all.size) return
+        ensureMonths(all)
+    }
+
+    fun ensureNextMonth(): Boolean {
+        if (!slimData) return false
+        val all = months()
+        val current = monthKeyOf(LocalDate.now())
+        val forward = all.filter { it > current && loadedMonths[it] != true }
+        if (forward.isNotEmpty()) return ensureMonths(listOf(forward[0])) > 0
+        for (m in all) {
+            if (loadedMonths[m] != true) return ensureMonths(listOf(m)) > 0
+        }
+        return false
+    }
+
+    fun timelineOf(m: McMatch): List<McEvent> {
+        val data = timelineData
+        if (data != null) {
+            val key = "${m.competition ?: ""}:${m.event_id ?: ""}"
+            return data[key] ?: (m.timeline ?: emptyList())
+        }
+        return m.timeline ?: emptyList()
+    }
+
+    fun ensureTimelines() {
+        if (timelineData != null || timelineLoading) return
+        val c = ctx ?: return
+        timelineLoading = true
+        try {
+            timelineData = DataRepository.readTimelines(c)
+        } catch (e: Exception) {
+            timelineData = emptyMap()
+        }
+        timelineLoading = false
+        monthsVersion += 1
+    }
+
+    private fun parseStamp(stamp: String): Long {
+        val norm = stamp.trim().replace(' ', 'T')
+        if (norm.isEmpty()) return 0
+        return try {
+            LocalDateTime.parse(norm).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        } catch (e: Exception) {
+            try {
+                Instant.parse(norm).toEpochMilli()
+            } catch (e2: Exception) {
+                0L
+            }
+        }
+    }
+
+    private fun loadLiveCache() {
+        val c = ctx ?: return
+        val cache: McLiveCache = DataRepository.readLiveCache(c) ?: return
+        val cachedProvider = cache.provider ?: "espn"
+        val same = cachedProvider == provider ||
+            (cachedProvider == "espn" && provider == "espn_mirror") ||
+            (cachedProvider == "espn_mirror" && provider == "espn")
+        if (!same) return
+        liveAt = cache.at ?: ""
+        val atMs = cache.at_ms
+        liveAtMs = atMs ?: parseStamp(cache.at ?: "")
+        applyLive(cache.matches ?: emptyMap(), cache.standings ?: emptyMap(), cache.news ?: emptyList())
+    }
+
+    fun loadPhotos() {
+        for (b in 0 until 16) ensurePhotoShard(b)
+    }
+
+    fun prefetchPhotos(ids: List<String>) {
+        for (id in ids) ensurePhotoShard(photoBucket(id))
+    }
+
+    private fun photoBucket(id: String): Int {
+        val m = Regex("^[+-]?\\d+").find(id)
+        if (m != null) {
+            val n = m.value.toLongOrNull()
+            if (n != null) return (abs(n) % 16).toInt()
+        }
+        var sum = 0
+        for (ch in id) sum += ch.code
+        return sum % 16
+    }
+
+    private fun ensurePhotoShard(bucket: Int) {
+        val c = ctx ?: return
+        if (photoLoadedShards.contains(bucket)) return
+        photoLoadedShards.add(bucket)
+        try {
+            val part = DataRepository.readPhotosShard(c, bucket)
+            photos = photos + part
+        } catch (e: Exception) {
+            photoLoadedShards.remove(bucket)
+        }
+    }
+
+    fun photoUrl(id: String): String {
+        if (id.isEmpty()) return ""
+        return photos[id] ?: ""
+    }
+
+    // ---------- teams ----------
+    fun rebuildIndex() {
+        teamIndex.clear()
+        for (team in snapshot.home_teams ?: emptyList()) {
+            val id = if (!(team.team_id ?: "").isEmpty()) team.team_id ?: "" else team.id
+            if (id == null) continue
+            teamIndex[id] = team
+        }
+    }
+
+    fun teams(): List<McTeamRef> = snapshot.home_teams ?: emptyList()
+
+    fun teamIdOf(team: McTeamRef): String =
+        if (!(team.team_id ?: "").isEmpty()) team.team_id ?: "" else team.id ?: ""
+
+    fun team(id: String): McTeamRef? = teamIndex[id]
+
+    fun homeTeam(): McTeamRef? = team(homeId)
+
+    fun displayName(id: String): String {
+        val team = team(id) ?: return id
+        return teamLabel(team)
+    }
+
+    fun themePalette(): com.fctools.matchdaysiu.common.McPalette {
+        if (theme == "custom") {
+            if (customCache == null || customCacheKey != customBg) {
+                customCache = tintedPalette(customBg)
+                customCacheKey = customBg
+            }
+            return customCache!!
+        }
+        if (theme == "wall") {
+            if (wallPaletteCache == null) {
+                wallPaletteCache = wallPalette(wallAccent, wallSoft, wallHero)
+            }
+            return wallPaletteCache!!
+        }
+        return palette(theme)
+    }
+
+    fun teamLabel(team: McTeamRef): String {
+        if (lang == "en" && !(team.name_en ?: "").isEmpty()) return team.name_en ?: ""
+        return team.name ?: ""
+    }
+
+    fun logoPath(teamId: String): String = "logos_small/$teamId.png"
+
+    fun competitionName(key: String): String {
+        val comp = (snapshot.competitions ?: emptyMap())[key] ?: return key
+        return comp.name ?: key
+    }
+
+    fun competitionKeys(): List<String> {
+        val order = snapshot.league_order ?: emptyList()
+        if (order.isNotEmpty()) return order
+        return listOf("laliga", "epl", "bundesliga", "seriea", "ligue1", "ucl")
+    }
+
+    fun standings(key: String): List<McStandingRow> {
+        val cacheKey = "$key|$standingsVersion|$lang"
+        standingsCache[cacheKey]?.let { return it }
+        val rows = computeStandings(key)
+        standingsCache[cacheKey] = rows
+        return rows
+    }
+
+    private fun bumpStandings() {
+        standingsVersion += 1
+        standingsCache = HashMap()
+    }
+
+    private fun computeStandings(key: String): List<McStandingRow> {
+        val live = liveStandings[key]
+        if (live != null && live.isNotEmpty()) {
+            val localized = live.map { localizeRow(it) }
+            return if (key == "ucl") rankLeaguePhase(localized) else localized
+        }
+        val all = snapshot.standings ?: emptyMap()
+        val rows = all[key] ?: emptyList()
+        return if (key == "ucl") rankLeaguePhase(rows) else rows
+    }
+
+    private fun rankLeaguePhase(rows: List<McStandingRow>): List<McStandingRow> {
+        val copy = rows.toMutableList()
+        copy.sortWith { a, b ->
+            var cmp = (b.pts ?: 0).compareTo(a.pts ?: 0)
+            if (cmp != 0) return@sortWith cmp
+            cmp = (b.gd ?: 0).compareTo(a.gd ?: 0)
+            if (cmp != 0) return@sortWith cmp
+            cmp = (b.gf ?: 0).compareTo(a.gf ?: 0)
+            if (cmp != 0) return@sortWith cmp
+            cmp = (b.w ?: 0).compareTo(a.w ?: 0)
+            if (cmp != 0) return@sortWith cmp
+            cmp = (a.l ?: 0).compareTo(b.l ?: 0)
+            if (cmp != 0) return@sortWith cmp
+            (a.name ?: "").compareTo(b.name ?: "")
+        }
+        for (i in copy.indices) {
+            copy[i].rank = i + 1
+        }
+        return copy
+    }
+
+    fun leagueOfHome(): String {
+        val team = homeTeam() ?: return "laliga"
+        return team.league ?: "laliga"
+    }
+
+    fun setHome(id: String) {
+        homeId = id
+        recomputeHome()
+        loadNews()
+        saveSettings()
+    }
+
+    fun recomputeHome() {
+        val all = baseMatches()
+        val list = all.filter { it.home?.id == homeId || it.away?.id == homeId }
+            .sortedBy { it.start_utc ?: "" }
+        homeMatches = list
+    }
+
+    fun baseMatches(): List<McMatch> = if (slimData) monthMatches else (snapshot.matches ?: emptyList())
+
+    fun matches(): List<McMatch> {
+        if (!matchDirty) return matchCache
+        val base = baseMatches()
+        if (liveMatches.isEmpty()) {
+            matchCache = base
+            matchDirty = false
+            return matchCache
+        }
+        val out = base.map { m ->
+            val key = "${m.competition ?: ""}:${m.event_id ?: ""}"
+            val patch = liveMatches[key]
+            if (patch == null) m else localizeMatch(patch)
+        }
+        matchCache = out
+        matchDirty = false
+        return out
+    }
+
+    fun homeUpcoming(): McMatch? {
+        val key = "$homeId|$matchVersion|$liveAtMs|${System.currentTimeMillis() / 60000}"
+        if (key == homeUpKey) return homeUpCache
+        homeUpKey = key
+        val all = matches()
+        val now = System.currentTimeMillis()
+        var best: McMatch? = null
+        var bestMs = 0L
+        for (m in all) {
+            val mine = m.home?.id == homeId || m.away?.id == homeId
+            if (!mine) continue
+            val ms = parseIso(m.start_utc) ?: continue
+            if (ms + 10_800_000L < now) continue
+            if (best == null || ms < bestMs) {
+                best = m
+                bestMs = ms
+            }
+        }
+        homeUpCache = best
+        return best
+    }
+
+    fun homeLastResult(): McMatch? {
+        val key = "$homeId|$matchVersion|$liveAtMs|${System.currentTimeMillis() / 60000}"
+        if (key == homeLastKey) return homeLastCache
+        homeLastKey = key
+        val all = matches()
+        val now = System.currentTimeMillis()
+        var best: McMatch? = null
+        var bestMs = 0L
+        for (m in all) {
+            val mine = m.home?.id == homeId || m.away?.id == homeId
+            if (!mine) continue
+            val ms = parseIso(m.start_utc) ?: continue
+            if (ms > now) continue
+            if ((m.home_score ?: -1) < 0 || (m.away_score ?: -1) < 0) continue
+            if (best == null || ms > bestMs) {
+                best = m
+                bestMs = ms
+            }
+        }
+        homeLastCache = best
+        return best
+    }
+
+    fun rankOf(comp: String, teamId: String): Int {
+        val rows = standings(comp)
+        for (row in rows) {
+            if ((row.team_id ?: "") == teamId) return row.rank ?: 0
+        }
+        return 0
+    }
+
+    fun invalidateMatches() {
+        matchDirty = true
+        matchVersion += 1
+        homeUpKey = ""
+        homeLastKey = ""
+    }
+
+    fun liveStaleMs(): Long {
+        if (liveAtMs <= 0) return Long.MAX_VALUE
+        return System.currentTimeMillis() - liveAtMs
+    }
+
+    fun hasFreshLive(): Boolean {
+        val ttl = max(5.0, refreshMinutes.toDouble()).roundToInt() * 60000L
+        return liveStaleMs() < ttl
+    }
+
+    fun matchIsLive(m: McMatch): Boolean = (m.match_status ?: "") == "live"
+
+    fun matchIsFinal(m: McMatch): Boolean {
+        if (matchIsLive(m)) return false
+        if (m.is_past == true) return true
+        val start = parseIso(m.start_utc) ?: return false
+        return System.currentTimeMillis() > start + 130 * 60000L
+    }
+
+    fun replaceLeaguePatches(league: String, patches: Map<String, McMatch>) {
+        val next = LinkedHashMap<String, McMatch>()
+        val prefix = "$league:"
+        for ((k, v) in liveMatches) {
+            if (!k.startsWith(prefix)) next[k] = v
+        }
+        next.putAll(patches)
+        liveMatches = next
+        invalidateMatches()
+        recomputeHome()
+    }
+
+    fun replaceStandings(league: String, rows: List<McStandingRow>) {
+        val next = LinkedHashMap<String, List<McStandingRow>>()
+        next.putAll(liveStandings)
+        if (rows.isNotEmpty()) next[league] = rows
+        liveStandings = next
+        bumpStandings()
+    }
+
+    private fun localizeSide(side: McTeamRef?): McTeamRef? {
+        if (side == null) return null
+        val id = if (!(side.team_id ?: "").isEmpty()) side.team_id ?: "" else side.id ?: ""
+        val ref = team(id) ?: return side
+        side.name = ref.name ?: side.name
+        side.name_en = ref.name_en ?: side.name_en
+        side.abbr = ref.abbr ?: side.abbr
+        side.logo_path = ref.logo_path ?: side.logo_path
+        return side
+    }
+
+    private fun localizeMatch(match: McMatch): McMatch {
+        match.home = localizeSide(match.home)
+        match.away = localizeSide(match.away)
+        return match
+    }
+
+    private fun localizeRow(row: McStandingRow): McStandingRow {
+        val ref = team(row.team_id ?: "") ?: return row
+        row.name = ref.name ?: row.name
+        row.name_en = ref.name_en ?: row.name_en
+        row.abbr = ref.abbr ?: row.abbr
+        row.logo_path = ref.logo_path ?: row.logo_path
+        return row
+    }
+
+    fun applyLive(matches: Map<String, McMatch>, standings: Map<String, List<McStandingRow>>, news: List<McNewsItem>) {
+        val next = LinkedHashMap<String, McMatch>()
+        next.putAll(liveMatches)
+        for ((k, v) in matches) {
+            next[k] = localizeMatch(v)
+        }
+        liveMatches = next
+        val rows = LinkedHashMap<String, List<McStandingRow>>()
+        rows.putAll(liveStandings)
+        for ((k, list) in standings) {
+            rows[k] = list.map { localizeRow(it) }
+        }
+        liveStandings = rows
+        bumpStandings()
+        if (news.isNotEmpty()) {
+            liveNews = news
+            newsItems = news
+        }
+        invalidateMatches()
+        recomputeHome()
+    }
+
+    fun nextMatch(): McMatch? {
+        val now = Instant.now().toString()
+        for (m in homeMatches) {
+            if (m.is_past != true && (m.start_utc ?: "") >= now) return m
+        }
+        return null
+    }
+
+    fun lastMatch(): McMatch? {
+        for (i in homeMatches.indices.reversed()) {
+            if (homeMatches[i].is_past == true) return homeMatches[i]
+        }
+        return null
+    }
+
+    // ---------- static data accessors ----------
+    fun squad(teamId: String): McSquadTeam? = (squads.teams ?: emptyMap())[teamId]
+
+    fun club(teamId: String): McClubTeam? = (clubs.teams ?: emptyMap())[teamId]
+
+    fun transferTeam(teamId: String): McTransferTeam? = (transfers.teams ?: emptyMap())[teamId]
+
+    fun marketOf(playerId: String): McMarketPlayer? {
+        if (playerId.isEmpty()) return null
+        return (market.players ?: emptyMap())[playerId]
+    }
+
+    fun playerValue(playerId: String): Double = marketOf(playerId)?.value ?: 0.0
+
+    fun cardOf(playerId: String): McCardEntry? {
+        if (playerId.isEmpty()) return null
+        return cardIndex[playerId]
+    }
+
+    private fun nameKey(text: String): String {
+        val lowered = Normalizer.normalize(text, Normalizer.Form.NFKD)
+            .replace(Regex("[\\u0300-\\u036f]"), "")
+            .lowercase()
+        return lowered.split('-', '\'', '.', '’')
+            .joinToString(" ")
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+    }
+
+    fun playerName(id: String, fallback: String): String {
+        val canonical = canonicalName(fallback)
+        val zh = zhName(id, canonical)
+        if (zh.isNotEmpty()) return zh
+        val entry = (names.players ?: emptyMap())[id]
+        if (entry != null && !(entry.name ?: "").isEmpty()) return entry.name ?: canonical
+        return canonical
+    }
+
+    private fun zhName(id: String, canonical: String): String {
+        if (lang != "zh") return ""
+        val byId = (zhNames.players ?: emptyMap())[id]
+        if (!byId.isNullOrEmpty()) return byId
+        return (zhNames.aliases ?: emptyMap())[nameKey(canonical)] ?: ""
+    }
+
+    fun playerShort(id: String, fallback: String): String {
+        val full = playerName(id, fallback)
+        val zh = zhName(id, full)
+        if (zh.isNotEmpty()) {
+            val parts = zh.split("·")
+            return if (parts.size > 1) parts.last() else zh
+        }
+        if (full.length <= 12) return full
+        val words = full.split(" ")
+        if (words.size > 1 && words.last().length > 1) return words.last()
+        return full
+    }
+
+    fun canonicalName(text: String): String {
+        if (text.isEmpty()) return text
+        val key = nameKey(text)
+        val zhHit = (zhNames.aliases ?: emptyMap())[key]
+        if (zhHit != null && lang == "zh") return zhHit
+        return (names.aliases ?: emptyMap())[key] ?: text
+    }
+
+    fun teamStats(teamId: String): McTeamStats? = (stats.teams ?: emptyMap())[teamId]
+
+    fun loadNews() {
+        val block: McTeamNews? = (newsFile.teams ?: emptyMap())[homeId]
+        newsItems = block?.items ?: emptyList()
+    }
+
+    fun isRead(id: String): Boolean = readNews.contains(id)
+
+    fun markRead(id: String) {
+        if (isRead(id)) return
+        readNews = readNews + id
+        saveSettings()
+    }
+
+    fun unreadCount(): Int {
+        var count = 0
+        for (item in newsItems) {
+            val id = item.id ?: "0"
+            if (!isRead(id)) count += 1
+        }
+        return count
+    }
+
+    // ---------- settings ----------
+    private fun asStr(v: Any?, fallback: String): String {
+        if (v == null) return fallback
+        if (v is String) return v
+        if (v is Double && v == Math.floor(v) && !v.isInfinite()) return v.toLong().toString()
+        return v.toString()
+    }
+
+    private fun asNum(v: Any?, fallback: Double): Double {
+        if (v == null) return fallback
+        return when (v) {
+            is Number -> v.toDouble()
+            is Boolean -> Double.NaN
+            is String -> v.toDoubleOrNull() ?: Double.NaN
+            else -> Double.NaN
+        }
+    }
+
+    private fun asBool(v: Any?, fallback: Boolean): Boolean {
+        if (v == null) return fallback
+        if (v is Boolean) return v
+        val s = if (v is Double && v == Math.floor(v) && !v.isInfinite()) v.toLong().toString() else v.toString()
+        return s == "true"
+    }
+
+    private fun splitList(raw: String): List<String> = if (raw.isEmpty()) emptyList() else raw.split("|")
+
+    @Suppress("UNCHECKED_CAST")
+    fun loadSettings() {
+        val p = prefs ?: return
+        val text = p.getString("settings", "{}") ?: "{}"
+        if (text.isNotEmpty()) {
+            try {
+                val map = DataRepository.gson.fromJson(text, Map::class.java) as Map<String, Any?>
+                lang = asStr(map["lang"], "zh")
+                theme = asStr(map["theme"], "paper")
+                customBg = asStr(map["customBg"], "#EEF3E8")
+                if (theme == "wall" && bgUri.isNotEmpty()) {
+                    refreshWallAccent(bgUri)
+                }
+                frosted = asBool(map["frosted"], true)
+                val glassLevel = asNum(map["glass"], 2.0)
+                glass = if (glassLevel.isNaN()) 2 else min(3, max(0, glassLevel.roundToInt()))
+                val strength = asNum(map["glassStrength"], 62.0)
+                glassStrength = if (strength.isNaN()) 62 else min(100, max(0, strength.roundToInt()))
+                val cardAlpha = asNum(map["cardOpacity"], 100.0)
+                cardOpacity = if (cardAlpha.isNaN()) 100 else min(100, max(50, cardAlpha.roundToInt()))
+                effectMode = asStr(map["effectMode"], "synthetic")
+                val imLevel = asNum(map["imStyle"], 1.0)
+                imStyle = if (imLevel.isNaN()) 1 else min(4, max(0, imLevel.roundToInt()))
+                dockStyle = asStr(map["dockStyle"], "float")
+                dockModules = sanitizeDock(splitList(asStr(map["dockModules"], "")))
+                homeCards = splitList(asStr(map["homeCards"], ""))
+                bgVeilStrength = asNum(map["bgVeil"], 62.0).let { if (it.isNaN()) 62 else it.roundToInt() }
+                glow = asBool(map["glow"], false)
+                nickname = asStr(map["nickname"], "")
+                avatarUri = asStr(map["avatar"], "")
+                avatarPreset = asStr(map["avatarPreset"], "")
+                quickHidden = splitList(asStr(map["quickHide"], ""))
+                followIds = splitList(asStr(map["follow"], ""))
+                favMatches = splitList(asStr(map["favMatches"], ""))
+                favNews = splitList(asStr(map["favNews"], ""))
+                notifyMatch = asBool(map["notifyMatch"], true)
+                notifyScore = asBool(map["notifyScore"], true)
+                notifyNews = asBool(map["notifyNews"], false)
+                quietStart = asNum(map["quietStart"], 23.0).let { if (it.isNaN()) 23 else it.roundToInt() }
+                quietEnd = asNum(map["quietEnd"], 7.0).let { if (it.isNaN()) 7 else it.roundToInt() }
+                autoTheme = asBool(map["autoTheme"], false)
+                netRefresh = asBool(map["netRefresh"], true)
+                refreshMinutes = asNum(map["refreshMinutes"], 10.0).let { if (it.isNaN()) 10 else it.roundToInt() }
+                proxy = asStr(map["proxy"], "")
+                provider = asStr(map["provider"], "espn")
+                mirror = asStr(map["mirror"], "")
+                fdToken = asStr(map["fdToken"], "")
+                tsdbKey = asStr(map["tsdbKey"], "123")
+                readNews = splitList(asStr(map["readNews"], ""))
+                val scale = asNum(map["fontScale"], 1.0)
+                fontScale = if (scale.isNaN()) 1f else (min(1.2, max(0.9, (scale * 10).roundToInt() / 10.0))).toFloat()
+            } catch (e: Exception) {
+                readNews = emptyList()
+            }
+        }
+        settingsLoaded = true
+    }
+
+    fun saveSettings() {
+        if (!settingsLoaded) return
+        val p = prefs ?: return
+        val map = LinkedHashMap<String, Any>()
+        map["lang"] = lang
+        map["theme"] = theme
+        map["customBg"] = customBg
+        map["frosted"] = frosted
+        map["glass"] = glass
+        map["glassStrength"] = glassStrength
+        map["cardOpacity"] = cardOpacity
+        map["effectMode"] = effectMode
+        map["imStyle"] = imStyle
+        map["dockStyle"] = dockStyle
+        map["dockModules"] = dockModules.joinToString("|")
+        map["homeCards"] = homeCards.joinToString("|")
+        map["bgVeil"] = "$bgVeilStrength"
+        map["glow"] = if (glow) "1" else "0"
+        map["nickname"] = nickname
+        map["avatar"] = avatarUri
+        map["avatarPreset"] = avatarPreset
+        map["quickHide"] = quickHidden.joinToString("|")
+        map["follow"] = followIds.joinToString("|")
+        map["favMatches"] = favMatches.joinToString("|")
+        map["favNews"] = favNews.joinToString("|")
+        map["notifyMatch"] = notifyMatch
+        map["notifyScore"] = notifyScore
+        map["notifyNews"] = notifyNews
+        map["quietStart"] = quietStart
+        map["quietEnd"] = quietEnd
+        map["autoTheme"] = autoTheme
+        map["netRefresh"] = netRefresh
+        map["refreshMinutes"] = refreshMinutes
+        map["proxy"] = proxy
+        map["provider"] = provider
+        map["mirror"] = mirror
+        map["fdToken"] = fdToken
+        map["tsdbKey"] = tsdbKey
+        map["readNews"] = readNews.joinToString("|")
+        map["fontScale"] = "$fontScale"
+        p.edit().putString("settings", DataRepository.gson.toJson(map)).apply()
+    }
+
+    fun applyFontScale(scale: Float) {
+        val value = if (scale.isNaN()) 1f else min(1.2f, max(0.9f, (scale * 10).roundToInt() / 10f))
+        fontScale = value
+        saveSettings()
+    }
+
+    fun cardOpacityFactor(): Double {
+        val value = if (cardOpacity.toDouble().isNaN()) 100.0 else cardOpacity.toDouble()
+        return min(100.0, max(50.0, value)) / 100.0
+    }
+
+    fun surface(): String {
+        val pal = palette(theme)
+        val factor = cardOpacityFactor()
+        if (!frosted || glass <= 0) {
+            return if (factor >= 0.999) pal.card else withAlpha(pal.card, factor)
+        }
+        val alpha = (0.82 - strengthRatio() * 0.44) * factor
+        return withAlpha(pal.card, alpha)
+    }
+
+    fun surfaceSoft(): String {
+        val pal = palette(theme)
+        val factor = cardOpacityFactor()
+        if (!frosted || glass <= 0) {
+            return if (factor >= 0.999) pal.cardSoft else withAlpha(pal.cardSoft, factor)
+        }
+        val alpha = (0.78 - strengthRatio() * 0.46) * factor
+        return withAlpha(pal.cardSoft, alpha)
+    }
+
+    fun surfaceStrong(): String {
+        val pal = palette(theme)
+        val alpha = 0.62 + 0.36 * cardOpacityFactor()
+        return withAlpha(pal.card, alpha)
+    }
+
+    fun edgeColor(): String = withAlpha("#FFFFFF", if (frosted) 0.3 else 0.08)
+
+    fun bgVeil(): Double {
+        if (!frosted || glass <= 0) return 0.0
+        return if (bgUri.isNotEmpty()) bgVeilStrength / 100.0 * 0.62 else strengthRatio() * 0.42
+    }
+
+    fun displayNickname(): String {
+        if (nickname.isNotEmpty()) return nickname
+        return "${displayName(homeId)}${if (lang == "zh") "球迷" else " fan"}"
+    }
+
+    fun strengthRatio(): Double = glassStrength / 100.0
+
+    fun effectRadius(): Int {
+        if (!frosted || glass <= 0) return 0
+        return (2 + strengthRatio() * 10).roundToInt()
+    }
+
+    // ---------- follows / favorites ----------
+    fun followList(): List<String> {
+        val out = ArrayList<String>()
+        out.add(homeId)
+        for (id in followIds) {
+            if (id.isNotEmpty() && !out.contains(id)) out.add(id)
+        }
+        return out
+    }
+
+    fun followToggle(id: String) {
+        if (id == homeId) return
+        val list = followList().toMutableList()
+        val at = list.indexOf(id)
+        if (at >= 0) list.removeAt(at) else list.add(id)
+        followIds = list.filter { it != homeId }
+        saveSettings()
+    }
+
+    fun favMatchIds(): List<String> = favMatches.toList()
+
+    fun favMatchToggle(id: String) {
+        if (id.isEmpty()) return
+        val list = favMatches.toMutableList()
+        val at = list.indexOf(id)
+        if (at >= 0) list.removeAt(at) else list.add(id)
+        favMatches = list
+        saveSettings()
+    }
+
+    fun favNewsIds(): List<String> = favNews.toList()
+
+    fun favNewsToggle(id: String) {
+        if (id.isEmpty()) return
+        val list = favNews.toMutableList()
+        val at = list.indexOf(id)
+        if (at >= 0) list.removeAt(at) else list.add(id)
+        favNews = list
+        saveSettings()
+    }
+
+    fun matchById(id: String): McMatch? {
+        for (m in matches()) {
+            if ((m.id ?: "") == id || (m.event_id ?: "") == id) return m
+        }
+        return null
+    }
+
+    fun newsById(id: String): McNewsItem? {
+        for (i in newsItems.indices) {
+            val item = newsItems[i]
+            if ((item.id ?: "$i") == id) return item
+        }
+        return null
+    }
+
+    // ---------- home cards ----------
+    fun homeCardList(): List<String> {
+        val picked = ArrayList<String>()
+        for (key in homeCards) {
+            if (HOME_CARDS.contains(key) && !picked.contains(key)) picked.add(key)
+        }
+        if (picked.isEmpty()) return HOME_CARDS.toList()
+        return picked
+    }
+
+    fun homeCardHas(key: String): Boolean = homeCardList().contains(key)
+
+    fun homeCardToggle(key: String, on: Boolean) {
+        val list = homeCardList().toMutableList()
+        val at = list.indexOf(key)
+        if (on && at < 0) {
+            list.add(key)
+        } else if (!on && at >= 0) {
+            if (list.size <= 1) return
+            list.removeAt(at)
+        } else {
+            return
+        }
+        homeCards = list
+        saveSettings()
+    }
+
+    fun homeCardMove(from: Int, to: Int) {
+        val list = homeCardList().toMutableList()
+        if (from < 0 || from >= list.size || to < 0 || to >= list.size || from == to) return
+        val moved = list.removeAt(from)
+        list.add(to, moved)
+        homeCards = list
+        saveSettings()
+    }
+
+    fun homeCardReset() {
+        homeCards = HOME_CARDS.toList()
+        saveSettings()
+    }
+
+    fun quickKeys(): List<String> = listOf("fixtures", "standings", "squad", "teamdata", "club", "news", "settings")
+
+    fun quickVisible(): List<String> = quickKeys().filter { !quickHidden.contains(it) }
+
+    fun quickHiddenKeys(): List<String> = quickKeys().filter { quickHidden.contains(it) }
+
+    fun quickToggle(key: String) {
+        val list = quickHidden.toMutableList()
+        val at = list.indexOf(key)
+        if (at >= 0) list.removeAt(at) else list.add(key)
+        quickHidden = list
+        saveSettings()
+    }
+
+    // ---------- dock ----------
+    private fun sanitizeDock(raw: List<String>): List<String> {
+        val out = ArrayList<String>()
+        for (key in raw) {
+            if (key == "home" || key == "settings" || !MODULES.contains(key) || out.contains(key)) continue
+            out.add(key)
+            if (out.size >= DOCK_MAX - 2) break
+        }
+        return out
+    }
+
+    fun dockList(): List<String> {
+        val extras = ArrayList<String>()
+        for (key in dockModules) {
+            if (key != "home" && key != "settings" && MODULES.contains(key) && !extras.contains(key)) extras.add(key)
+        }
+        if (extras.isEmpty()) {
+            extras.add("fixtures")
+            extras.add("standings")
+            extras.add("squad")
+        }
+        val picked = ArrayList<String>()
+        picked.add("home")
+        val slots = DOCK_MAX - 2
+        var i = 0
+        while (i < extras.size && picked.size - 1 < slots) {
+            picked.add(extras[i])
+            i += 1
+        }
+        picked.add("settings")
+        return picked
+    }
+
+    fun dockHas(key: String): Boolean = dockList().contains(key)
+
+    fun dockToggle(key: String): Boolean {
+        val list = dockList().toMutableList()
+        val at = list.indexOf(key)
+        if (at >= 0) {
+            if (key == "settings" || key == "home") return false
+            if (list.size <= DOCK_MIN) return false
+            list.removeAt(at)
+        } else {
+            if (list.size >= DOCK_MAX) return false
+            list.add(key)
+        }
+        dockModules = list
+        if (!list.contains(module)) module = "home"
+        saveSettings()
+        return true
+    }
+
+    fun dockCanAdd(): Boolean = dockList().size < DOCK_MAX
+
+    fun dockCanRemove(): Boolean = dockList().size > DOCK_MIN
+
+    fun dockMove(from: Int, to: Int) {
+        val list = dockList().toMutableList()
+        if (from < 1 || to < 1 || from >= list.size || to >= list.size || from == to) return
+        val item = list.removeAt(from)
+        list.add(to, item)
+        dockModules = list
+        saveSettings()
+    }
+
+    // ---------- cache ----------
+    private fun fileSize(path: String): Long {
+        return try {
+            val f = File(path)
+            if (f.exists()) f.length() else 0L
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    fun cacheEntries(): List<McCacheEntry> {
+        val c = ctx ?: return emptyList()
+        val dir = c.filesDir
+        val out = ArrayList<McCacheEntry>()
+        out.add(McCacheEntry("live", "联网缓存 live.json", fileSize("$dir/live.json")))
+        out.add(McCacheEntry("background", "自定义背景图", fileSize("$dir/background.img")))
+        out.add(McCacheEntry("export", "导出文件 .ics", fileSize("$dir/export.ics")))
+        out.add(McCacheEntry("photos", "球员照片内存缓存", photosSizeEstimate()))
+        return out
+    }
+
+    private fun photosSizeEstimate(): Long {
+        var bytes = 0L
+        for (v in photos.values) bytes += v.length
+        return bytes
+    }
+
+    fun cacheTotal(): Long = cacheEntries().sumOf { it.size }
+
+    fun clearCache(kind: String) {
+        val c = ctx ?: return
+        val dir = c.filesDir
+        if (kind == "live" || kind == "all") {
+            try {
+                File("$dir/live.json").delete()
+            } catch (e: Exception) {
+            }
+            liveAt = ""
+            liveAtMs = 0L
+            liveNote = ""
+            liveMatches = emptyMap()
+            liveStandings = emptyMap()
+            bumpStandings()
+            invalidateMatches()
+            recomputeHome()
+        }
+        if (kind == "export" || kind == "all") {
+            try {
+                File("$dir/export.ics").delete()
+            } catch (e: Exception) {
+            }
+        }
+        if (kind == "photos" || kind == "all") {
+            photos = emptyMap()
+        }
+        if (kind == "background" || kind == "all") {
+            try {
+                File("$dir/background.img").delete()
+            } catch (e: Exception) {
+            }
+            bgUri = ""
+        }
+    }
+
+    fun resetAppearance() {
+        theme = "paper"
+        autoTheme = false
+        customBg = "#EEF3E8"
+        frosted = true
+        glass = 2
+        glassStrength = 62
+        cardOpacity = 100
+        effectMode = "synthetic"
+        imStyle = 1
+        bgVeilStrength = 62
+        glow = false
+        dockStyle = "float"
+        dockModules = emptyList()
+        dockCollapsed = false
+        homeCards = emptyList()
+        quickHidden = emptyList()
+        fontScale = 1f
+        clearCache("background")
+        refreshWallAccent("")
+        saveSettings()
+    }
+
+    fun resetAllSettings() {
+        resetAppearance()
+        lang = "zh"
+        netRefresh = true
+        refreshMinutes = 10
+        provider = "espn"
+        mirror = ""
+        notifyMatch = true
+        notifyScore = true
+        notifyNews = false
+        quietStart = 23
+        quietEnd = 7
+        readNews = emptyList()
+        followIds = emptyList()
+        favMatches = emptyList()
+        favNews = emptyList()
+        nickname = ""
+        avatarUri = ""
+        avatarPreset = ""
+        homeId = snapshot.default_home_id ?: "83"
+        clearCache("live")
+        recomputeHome()
+        loadNews()
+        saveSettings()
+    }
+
+    fun clearAllData() {
+        resetAllSettings()
+        clearCache("all")
+        liveNews = emptyList()
+        loadNews()
+        saveSettings()
+    }
+
+    fun setBackground(uri: String) {
+        bgUri = uri
+        if (theme == "wall") refreshWallAccent(uri)
+    }
+
+    fun refreshWallAccent(uri: String) {
+        if (uri.isEmpty()) {
+            applyWallAccent("#0A59F7")
+            return
+        }
+        val path = uri.replace("file://", "")
+        try {
+            val bounds = BitmapFactory.Options()
+            bounds.inJustDecodeBounds = true
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 24 && bounds.outHeight / (sample * 2) >= 24) sample *= 2
+            val opts = BitmapFactory.Options()
+            opts.inSampleSize = sample
+            val bmp = BitmapFactory.decodeFile(path, opts) ?: return
+            val w = bmp.width
+            val h = bmp.height
+            if (w <= 0 || h <= 0) {
+                bmp.recycle()
+                return
+            }
+            // Average over a 24x24 grid of sampled pixels (no full-size copy needed).
+            var r = 0.0
+            var g = 0.0
+            var b = 0.0
+            var count = 0
+            val stepX = max(1, w / 24)
+            val stepY = max(1, h / 24)
+            var y = 0
+            while (y < h) {
+                var x = 0
+                while (x < w) {
+                    val px = bmp.getPixel(x, y)
+                    r += (px shr 16) and 0xFF
+                    g += (px shr 8) and 0xFF
+                    b += px and 0xFF
+                    count += 1
+                    x += stepX
+                }
+                y += stepY
+            }
+            bmp.recycle()
+            if (count == 0) return
+            applyWallAccent(prettyAccent(r / count, g / count, b / count))
+        } catch (e: Exception) {
+            // sampling failed; keep current accent
+        }
+    }
+
+    private fun applyWallAccent(accent: String) {
+        wallPaletteCache = null
+        wallAccent = accent
+        wallSoft = mixToward(accent, "#FFFFFF", 0.88)
+        wallHero = mixToward(accent, "#000000", 0.72)
+        setWallpaperAccent(accent)
+    }
+
+    private fun prettyAccent(r0: Double, g0: Double, b0: Double): String {
+        var r = r0.roundToInt()
+        var g = g0.roundToInt()
+        var b = b0.roundToInt()
+        val mx = max(r, max(g, b))
+        val mn = min(r, min(g, b))
+        var sat = if (mx == 0) 0.0 else (mx - mn).toDouble() / mx
+        if (sat < 0.28) sat = 0.28
+        val lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        val scale = if (lum > 0.62) 0.62 / lum else if (lum < 0.34) 0.34 / max(0.05, lum) else 1.0
+        val gray = (r + g + b) / 3.0
+        r = min(255.0, max(0.0, gray + (r - gray) * 1.35) * scale).roundToInt()
+        g = min(255.0, max(0.0, gray + (g - gray) * 1.35) * scale).roundToInt()
+        b = min(255.0, max(0.0, gray + (b - gray) * 1.35) * scale).roundToInt()
+        fun two(v: Int) = v.coerceIn(0, 255).toString(16).padStart(2, '0')
+        return "#${two(r)}${two(g)}${two(b)}"
+    }
+
+    // ---------- dock scroll collapse ----------
+    fun noteScrollStart() {
+        handler.removeCallbacks(uncollapse)
+        if (!dockCollapsed) dockCollapsed = true
+    }
+
+    fun noteScrollStop() {
+        handler.removeCallbacks(uncollapse)
+        handler.postDelayed(uncollapse, 650)
+    }
+
+    fun blobSecond(): String = blobSecond(theme, wallAccent)
+
+    fun blobThird(): String = blobThird(theme)
+
+    fun shapeValue(): String = ""
+
+    // ---------- background save helper used by profile/settings pickers ----------
+    fun saveBackgroundFromStream(stream: java.io.InputStream): Boolean {
+        val c = ctx ?: return false
+        return try {
+            val target = File(c.filesDir, "background.img")
+            stream.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+            setBackground(target.absolutePath)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+}

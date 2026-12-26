@@ -9,26 +9,31 @@
 
 Native **Kotlin + Jetpack Compose** Android port of MatchdaySiu, maintained as an independent project alongside the HarmonyOS (ArkTS + ArkUI) app.
 
-> Phase 1: project scaffold, data layer and build pipeline are working, with Home / Fixtures / Standings implemented. Squad, Team data, Club, News, Settings and live updates are being ported progressively.
+> Feature parity with the HarmonyOS app's main screens and capabilities: Home, Fixtures calendar, Standings, Squad, Team data, Club, News, Me and Settings, including live refresh, local cache, system calendar reminders, `.ics` export and Chinese/English UI.
 
 ## Implemented
 
-- **Data layer**: reads the same bundled 2026/27 season JSON snapshot as the HarmonyOS app (1,896 matches across the top five leagues + Champions League, standings, crests and league logos), fully offline
-- **Home**: club header, next match, latest result and quick entries
-- **Fixtures**: full fixture list with All / Upcoming / Finished filters
-- **Standings**: six competitions switchable, home team row highlighted
-- **Theme**: Material 3 light / dark theme following the system
-- **Bottom navigation**: Home / Fixtures / Standings / News / Me (last two are placeholders for now)
+- **Data layer**: reads the same bundled 2026/27 season JSON snapshot as the HarmonyOS app (1,896 matches across the top five leagues + Champions League, standings, crests and league logos), fully offline; refreshes incrementally from ESPN / mirror sources when online and caches locally
+- **Home**: club header, next match (countdown / calendar / copy), latest result, standings, scorers, squad card and editable quick entries
+- **Fixtures & calendar**: list / calendar views, date groups with sticky filters, competition / status / focus / month / keyword filters, favorites (swipe or long-press), match detail with event timeline, `.ics` export
+- **Standings**: six competitions switchable, home team row highlighted with zone legend
+- **Squad**: formation pitch (common XI / last match XI), player card and bench
+- **Team data / Club / News**: standings, leaders, transfers, club profile and honours, news list and favorites
+- **Me**: avatar and nickname, followed clubs, saved matches and news, settings entry
+- **Settings**: theme and language, text size, wallpaper and club, frosted glass and materials, notifications, dock, live updates and source, cache and export, reset and about
+- **System**: live refresh and cache, kickoff / score / news notifications, quiet hours, system calendar reminders, `.ics` export
+- **Adaptation**: three breakpoints (compact / medium / expanded), side rail and floating dock on wide screens, edge-to-edge system bars, Chinese/English UI
 
 ## Tech Stack
 
 | Item | Value |
 |---|---|
-| Language | Kotlin 2.0.21 |
-| UI | Jetpack Compose + Material 3 |
-| Build | Gradle 8.9 + Android Gradle Plugin 8.7.3 |
+| Language | Kotlin 2.3.21 |
+| UI | Jetpack Compose (BOM 2026.05.01) + Material 3 |
+| Build | Gradle 8.14.3 + Android Gradle Plugin 8.13.2 |
+| Image loading | Coil 3.5.0 (Compose + OkHttp) |
 | Min SDK | Android 8.0 (API 26) |
-| Target SDK | Android 15 (API 35) |
+| Target SDK | Android 16 (API 36) |
 | Application ID | `com.fctools.matchdaysiu` |
 
 ## Project Structure
@@ -53,7 +58,7 @@ MatchdaySiu-Android/
 ## Requirements
 
 - JDK 17
-- Android SDK: `platforms;android-35`, `build-tools;35.0.0`, `platform-tools`
+- Android SDK: `platforms;android-36`, `build-tools;35.0.0`, `platform-tools`
 - Android Studio (optional, for emulator / device debugging) or command-line Gradle
 
 ## Build
@@ -86,12 +91,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Roadmap
 
-- [ ] Squad (pitch formation map and player profiles)
-- [ ] Team data / Club / News
-- [ ] Settings (Chinese / English, themes, home team switch, background image, `.ics` export)
-- [ ] System calendar and match reminders
-- [ ] ESPN live refresh with local cache
-- [ ] Full internationalization and tablet / landscape layout
+- [x] Squad (pitch formation map and player profiles)
+- [x] Team data / Club / News
+- [x] Settings (Chinese / English, themes, home team switch, background image, `.ics` export)
+- [x] System calendar and match reminders
+- [x] ESPN live refresh with local cache
+- [x] Full internationalization and tablet / landscape layout
+- [ ] Keep following HarmonyOS interaction details and new features
 
 ## Data & Disclaimers
 

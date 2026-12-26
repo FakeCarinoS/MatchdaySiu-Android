@@ -1,0 +1,490 @@
+package com.fctools.matchdaysiu.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.InsertChart
+import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.fctools.matchdaysiu.common.colorOf
+import com.fctools.matchdaysiu.common.compLabel
+import com.fctools.matchdaysiu.common.t
+import com.fctools.matchdaysiu.common.withAlpha
+import com.fctools.matchdaysiu.model.AppStore
+import com.fctools.matchdaysiu.service.IcsExport
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+fun Modifier.clickableNoIndication(onClick: () -> Unit): Modifier = composed {
+    clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = onClick,
+    )
+}
+
+/** Rounded card with the store's adaptive surface / edge colours. */
+fun Modifier.cardSurface(s: AppStore, radius: Dp = 16.dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return this
+        .clip(shape)
+        .background(colorOf(s.surface()), shape)
+        .border(1.dp, colorOf(s.edgeColor()), shape)
+}
+
+/** Flat soft panel (no border) using the store's soft surface. */
+fun Modifier.softSurface(s: AppStore, radius: Dp = 12.dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return this.clip(shape).background(colorOf(s.surfaceSoft()), shape)
+}
+
+fun copyToClipboard(context: Context, text: String) {
+    try {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("matchday", text))
+    } catch (_: Exception) {
+    }
+}
+
+fun showToast(context: Context, message: String) {
+    try {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    } catch (_: Exception) {
+    }
+}
+
+@Composable
+fun rememberToast(): (String) -> Unit {
+    val ctx = LocalContext.current
+    return remember(ctx) { { msg: String -> showToast(ctx, msg) } }
+}
+
+object TeamLogos {
+    private val cache = LruCache<String, Bitmap>(96)
+
+    fun load(context: Context, teamId: String): Bitmap? {
+        if (teamId.isEmpty()) return null
+        cache.get(teamId)?.let { return it }
+        return try {
+            val bmp = context.applicationContext.assets.open("logos_small/$teamId.png").use {
+                BitmapFactory.decodeStream(it)
+            }
+            if (bmp != null) cache.put(teamId, bmp)
+            bmp
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+@Composable
+fun Logo(id: String, size: Dp, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val bmp = remember(id) { TeamLogos.load(ctx, id) }
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = null,
+            modifier = modifier.size(size),
+            contentScale = ContentScale.Fit,
+        )
+    } else {
+        Spacer(modifier.size(size))
+    }
+}
+
+/** Decodes base64 `data:image/...` photo URIs bundled in the photo shards. */
+object PlayerPhotos {
+    private val cache = LruCache<String, Bitmap>(160)
+
+    fun decode(dataUri: String): Bitmap? {
+        if (!dataUri.startsWith("data:image")) return null
+        cache.get(dataUri)?.let { return it }
+        val idx = dataUri.indexOf("base64,")
+        if (idx < 0) return null
+        return try {
+            val bytes = android.util.Base64.decode(dataUri.substring(idx + 7), android.util.Base64.DEFAULT)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bmp != null) cache.put(dataUri, bmp)
+            bmp
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+/** Circular player photo from the live photo map (keyed by photo id), falling back to the short-name initial. */
+@Composable
+fun PlayerPhoto(
+    id: String,
+    name: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    borderColor: Color = Color.Transparent,
+    initialColor: Color = colorOf("#1E2B24"),
+    initialBg: Color = Color.White.copy(alpha = 0.92f),
+) {
+    val s = AppStore.get()
+    val url = s.photoUrl(id)
+    val shape = CircleShape
+    val base = modifier.size(size).clip(shape)
+    val withBorder = if (borderColor != Color.Transparent) base.border(1.5.dp, borderColor, shape) else base
+    if (url.isNotEmpty()) {
+        val bmp = remember(url) { if (url.startsWith("data:")) PlayerPhotos.decode(url) else null }
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = withBorder,
+            )
+        } else {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = withBorder,
+            )
+        }
+    } else {
+        Box(withBorder.background(initialBg), contentAlignment = Alignment.Center) {
+            Text(
+                s.playerShort(id, name).take(1),
+                fontSize = (size.value * 0.38f).sp,
+                color = initialColor,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Module icons (filled for active, outlined otherwise)
+// ---------------------------------------------------------------------------
+
+fun moduleIcon(key: String, filled: Boolean): ImageVector = when (key) {
+    "home" -> if (filled) Icons.Filled.Home else Icons.Outlined.Home
+    "fixtures" -> if (filled) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
+    "standings" -> if (filled) Icons.Filled.Leaderboard else Icons.Outlined.Leaderboard
+    "squad" -> if (filled) Icons.Filled.Groups else Icons.Outlined.Groups
+    "teamdata" -> if (filled) Icons.Filled.InsertChart else Icons.Outlined.InsertChart
+    "club" -> if (filled) Icons.Filled.EmojiEvents else Icons.Outlined.EmojiEvents
+    "news" -> if (filled) Icons.Filled.RssFeed else Icons.Outlined.RssFeed
+    else -> if (filled) Icons.Filled.Person else Icons.Outlined.Person
+}
+
+// ---------------------------------------------------------------------------
+// Shared UI pieces (ClubHero / McChip)
+// ---------------------------------------------------------------------------
+
+@Composable
+fun ClubHero() {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Logo(s.homeId, 40.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                s.displayName(s.homeId),
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = colorOf(p.ink),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${compLabel(s.leagueOfHome())} · ${t("第", "Rank ")}${s.homeTeam()?.rank ?: 0} · ${s.homeTeam()?.pts ?: 0}${t("分", " pts")}",
+                fontSize = 11.sp,
+                color = colorOf(p.muted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(colorOf(p.chip))
+                .border(1.dp, colorOf(s.edgeColor()), RoundedCornerShape(10.dp))
+                .clickable { s.teamPicker = true }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Text(t("切换主队", "Switch club"), fontSize = 11.sp, color = colorOf(p.inkSoft))
+        }
+    }
+}
+
+@Composable
+fun McChip(
+    label: String,
+    active: Boolean = false,
+    variant: String = "pill",
+    tone: String = "",
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+    onTap: () -> Unit = {},
+) {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    val toneColor = if (tone.isNotEmpty()) tone else p.accent
+    val radius = if (variant == "segment") 9.dp else 20.dp
+    val shape = RoundedCornerShape(radius)
+    val bg by animateColorAsState(
+        targetValue = if (active) colorOf(toneColor) else colorOf(p.chip), label = "chipBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (active) Color.White else colorOf(p.inkSoft), label = "chipFg",
+    )
+    val borderColor = if (active) colorOf(withAlpha("#FFFFFF", 0.34)) else colorOf(withAlpha(p.ink, 0.06))
+    Box(
+        modifier
+            .clip(shape)
+            .background(bg, shape)
+            .border(1.dp, borderColor, shape)
+            .clickable(onClick = onTap)
+            .padding(
+                horizontal = if (compact) 10.dp else 12.dp,
+                vertical = if (compact) 8.dp else 9.dp,
+            ),
+    ) {
+        Text(
+            label,
+            fontSize = if (compact) 11.sp else 12.sp,
+            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun McChipRow(
+    labels: List<String>,
+    actives: List<Boolean>,
+    variant: String = "pill",
+    scrollable: Boolean = true,
+    onPick: (Int) -> Unit,
+) {
+    val rowMod = if (scrollable) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth()
+    Row(modifier = rowMod, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        labels.forEachIndexed { index, label ->
+            McChip(label = label, active = actives.getOrElse(index) { false }, variant = variant) {
+                onPick(index)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Scroll + list helpers
+// ---------------------------------------------------------------------------
+
+/** Notifies the store while a list is being scrolled so the floating dock can collapse. */
+@Composable
+fun CollapseOnScroll(state: LazyListState) {
+    val s = AppStore.get()
+    LaunchedEffect(state) {
+        snapshotFlowOf { state.isScrollInProgress }.distinctUntilChanged().collect { scrolling ->
+            if (scrolling) s.noteScrollStart() else s.noteScrollStop()
+        }
+    }
+}
+
+private fun <T> snapshotFlowOf(block: () -> T) = androidx.compose.runtime.snapshotFlow(block)
+
+/** Standard page LazyColumn using the store's top/bottom content insets (12 + contentTop / contentBottom). */
+@Composable
+fun ScreenLazyColumn(
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    horizontalPadding: Dp = 16.dp,
+    topExtra: Dp = 12.dp,
+    bottomExtra: Dp = 12.dp,
+    spacing: Dp = 10.dp,
+    content: LazyListScope.() -> Unit,
+) {
+    val s = AppStore.get()
+    CollapseOnScroll(state)
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        state = state,
+        contentPadding = PaddingValues(
+            start = horizontalPadding,
+            end = horizontalPadding,
+            top = (s.contentTop + topExtra.value).dp,
+            bottom = (s.contentBottom + bottomExtra.value).dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Dialogs
+// ---------------------------------------------------------------------------
+
+/** Simple stacked-button alert dialog (title + message + action buttons). */
+@Composable
+fun McAlert(
+    title: String,
+    message: String,
+    buttons: List<Pair<String, () -> Unit>>,
+    onDismiss: () -> Unit,
+) {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colorOf(p.card),
+        title = { Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink)) },
+        text = {
+            if (message.isNotEmpty()) {
+                Text(message, fontSize = 13.sp, color = colorOf(p.inkSoft), lineHeight = 19.sp)
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                buttons.forEach { (label, action) ->
+                    TextButton(onClick = action) {
+                        Text(label, fontSize = 13.sp, color = colorOf(p.accent), fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// .ics export (SAF)
+// ---------------------------------------------------------------------------
+
+class IcsExportUi(
+    val showDialog: State<Boolean>,
+    val ask: () -> Unit,
+    val pick: (Boolean) -> Unit,
+    val dismiss: () -> Unit,
+)
+
+@Composable
+fun rememberIcsExport(): IcsExportUi {
+    val context = LocalContext.current
+    val s = AppStore.get()
+    val includePast = remember { mutableStateOf(false) }
+    val showDialog = remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
+        val result = if (uri == null) {
+            "cancel"
+        } else {
+            IcsExport.writeToUri(context, s, uri, includePast.value)
+        }
+        showToast(context, IcsExport.resultMessage(result))
+    }
+    return remember {
+        IcsExportUi(
+            showDialog = showDialog,
+            ask = { showDialog.value = true },
+            pick = { past ->
+                includePast.value = past
+                showDialog.value = false
+                try {
+                    launcher.launch(IcsExport.suggestedName(s))
+                } catch (_: Exception) {
+                    showToast(context, IcsExport.resultMessage("fail"))
+                }
+            },
+            dismiss = { showDialog.value = false },
+        )
+    }
+}
+
+/** Shows the export-scope dialog when requested; returns true when visible. */
+@Composable
+fun IcsExportDialogHost(ui: IcsExportUi) {
+    if (ui.showDialog.value) {
+        McAlert(
+            title = t("导出日历", "Export calendar"),
+            message = t(
+                "选择导出范围：未来场次带提醒；全部包含已结束比分。",
+                "Pick a range: upcoming games keep reminders; all includes finished results.",
+            ),
+            buttons = listOf(
+                t("仅未开赛", "Upcoming only") to { ui.pick(false) },
+                t("全部（含已结束）", "All (with results)") to { ui.pick(true) },
+                t("取消", "Cancel") to { ui.dismiss() },
+            ),
+            onDismiss = { ui.dismiss() },
+        )
+    }
+}

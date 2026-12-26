@@ -1,17 +1,235 @@
 package com.fctools.matchdaysiu
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import com.fctools.matchdaysiu.ui.MatchdayApp
-import com.fctools.matchdaysiu.ui.theme.MatchdaySiuTheme
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.OnApplyWindowInsetsListener
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.fctools.matchdaysiu.common.colorOf
+import com.fctools.matchdaysiu.common.t
+import com.fctools.matchdaysiu.model.AppStore
+import com.fctools.matchdaysiu.service.Live
+import com.fctools.matchdaysiu.service.ReminderService
+import com.fctools.matchdaysiu.ui.MatchdayRoot
+import com.fctools.matchdaysiu.ui.clickableNoIndication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { false },
+            navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { false },
+        )
+        window.isNavigationBarContrastEnforced = false
         setContent {
-            MatchdaySiuTheme {
-                MatchdayApp()
+            MatchdayHost()
+        }
+    }
+}
+
+/** Layout breakpoints mirroring harmony `common/Responsive.ets`. */
+fun layoutOf(widthVp: Int): String = when {
+    widthVp >= 1000 -> "expanded"
+    widthVp >= 600 -> "medium"
+    else -> "compact"
+}
+
+@Composable
+private fun MatchdayHost() {
+    val s = AppStore.get()
+    val context = LocalContext.current
+    val view = LocalView.current
+    val dark = isSystemInDarkTheme()
+    val cfg = LocalConfiguration.current
+    val baseDensity = LocalDensity.current
+    val p = s.themePalette()
+
+    // Window insets -> store content insets (same math as Index.ets).
+    var insetTop by remember { mutableIntStateOf(0) }
+    var insetBottom by remember { mutableIntStateOf(0) }
+    DisposableEffect(view) {
+        val listener = OnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            insetTop = bars.top
+            insetBottom = bars.bottom
+            insets
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(view, listener)
+        ViewCompat.requestApplyInsets(view)
+        onDispose { ViewCompat.setOnApplyWindowInsetsListener(view, null) }
+    }
+
+    // System bar icon appearance follows the app theme (night -> light icons).
+    SideEffect {
+        WindowCompat.getInsetsController(window(view), view).isAppearanceLightStatusBars = s.theme != "night"
+        WindowCompat.getInsetsController(window(view), view).isAppearanceLightNavigationBars = s.theme != "night"
+    }
+
+    // Breakpoint + content insets.
+    SideEffect {
+        val widthDp = if (cfg.screenWidthDp > 0) cfg.screenWidthDp else s.widthVp
+        if (widthDp > 0) {
+            s.widthVp = widthDp
+            s.heightVp = cfg.screenHeightDp
+            val next = layoutOf(widthDp)
+            if (s.layout != next) s.layout = next
+        }
+        val topDp = with(baseDensity) { insetTop.toDp().value }.toInt()
+        val bottomDp = with(baseDensity) { insetBottom.toDp().value }.toInt()
+        s.contentTop = topDp + 6
+        s.contentBottom = 92 + bottomDp
+    }
+
+    // Auto theme (paper <-> night) following system dark mode, like bindAutoTheme().
+    var lastDark by remember { mutableStateOf(dark) }
+    LaunchedEffect(dark) {
+        val changed = dark != lastDark
+        lastDark = dark
+        if (!changed || !s.autoTheme) return@LaunchedEffect
+        if (s.theme != "paper" && s.theme != "night") return@LaunchedEffect
+        val next = if (dark) "night" else "paper"
+        if (s.theme != next) {
+            s.theme = next
+            s.saveSettings()
+        }
+    }
+
+    // One-shot init of bundled data.
+    LaunchedEffect(Unit) {
+        s.init(context.applicationContext)
+    }
+    // After ready -> refresh live data + schedule reminders.
+    LaunchedEffect(s.ready) {
+        if (s.ready) {
+            if (s.netRefresh) Live.refreshLive()
+            try {
+                ReminderService.syncMatchReminders(context.applicationContext)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    // Font scale from settings (0.9 .. 1.2) via LocalDensity.fontScale.
+    val scaledDensity = Density(baseDensity.density, baseDensity.fontScale * s.fontScale)
+
+    // Back handling: first close picker, then return to home module.
+    BackHandler(enabled = s.teamPicker || s.module != "home") {
+        if (s.teamPicker) {
+            s.teamPicker = false
+        } else if (s.module != "home") {
+            s.module = "home"
+        }
+    }
+
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialTheme(
+            colorScheme = lightColorScheme(
+                primary = colorOf(p.accent),
+                onPrimary = Color.White,
+                background = colorOf(p.bg),
+                onBackground = colorOf(p.ink),
+                surface = colorOf(p.card),
+                onSurface = colorOf(p.ink),
+                surfaceVariant = colorOf(p.cardSoft),
+                onSurfaceVariant = colorOf(p.inkSoft),
+                outline = colorOf(p.line),
+            ),
+        ) {
+            MatchdayRoot()
+        }
+    }
+}
+
+private fun window(view: android.view.View): android.view.Window {
+    val activity = view.context as? android.app.Activity
+    return activity?.window ?: (view.context as android.content.ContextWrapper).let {
+        var c: android.content.Context = it
+        while (c is android.content.ContextWrapper) {
+            if (c is android.app.Activity) return c.window
+            c = c.baseContext
+        }
+        throw IllegalStateException("No window")
+    }
+}
+
+@Composable
+fun LoadingOrError(s: AppStore, onRetry: () -> Unit) {
+    val p = s.themePalette()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (s.failed.isNotEmpty()) {
+            Column(Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    t("数据加载失败", "Failed to load data"),
+                    fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(s.failed, fontSize = 12.sp, color = colorOf(p.muted), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .background(colorOf(p.accent), RoundedCornerShape(18.dp))
+                        .clickableNoIndication(onRetry)
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                ) {
+                    Text(t("重试", "Retry"), fontSize = 12.sp, color = Color.White)
+                }
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(40.dp),
+                    color = colorOf(p.accent),
+                    strokeWidth = 3.dp,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(t("正在加载内嵌数据…", "Loading bundled data…"), fontSize = 12.sp, color = colorOf(p.muted))
             }
         }
     }
