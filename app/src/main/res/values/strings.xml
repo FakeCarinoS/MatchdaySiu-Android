@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MatchdaySiu</string>
+
+    <!-- App shortcuts (long-press launcher menu) -->
+    <string name="shortcut_fixtures">赛程</string>
+    <string name="shortcut_fixtures_long">打开赛程日历</string>
+    <string name="shortcut_news">动态</string>
+    <string name="shortcut_news_long">查看主队动态</string>
+    <string name="shortcut_me">我的</string>
+    <string name="shortcut_me_long">主队、收藏与设置</string>
+
+    <!-- Next-match widget -->
+    <string name="widget_empty_title">下一场</string>
+    <string name="widget_empty_hint">打开应用加载数据</string>
 </resources>

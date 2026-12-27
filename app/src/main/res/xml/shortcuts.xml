@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="fixtures"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_fixtures"
+        android:shortcutLongLabel="@string/shortcut_fixtures_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="matchdaysiu://tab/fixtures"
+            android:targetPackage="com.fctools.matchdaysiu"
+            android:targetClass="com.fctools.matchdaysiu.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="news"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_news"
+        android:shortcutLongLabel="@string/shortcut_news_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="matchdaysiu://tab/news"
+            android:targetPackage="com.fctools.matchdaysiu"
+            android:targetClass="com.fctools.matchdaysiu.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="me"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_me"
+        android:shortcutLongLabel="@string/shortcut_me_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="matchdaysiu://tab/home"
+            android:targetPackage="com.fctools.matchdaysiu"
+            android:targetClass="com.fctools.matchdaysiu.MainActivity" />
+    </shortcut>
+</shortcuts>

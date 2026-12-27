@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -51,9 +52,10 @@ object Notify {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    private fun contentIntent(context: Context): PendingIntent {
+    private fun contentIntent(context: Context, matchId: String): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (matchId.isNotEmpty()) data = Uri.parse("matchdaysiu://match/$matchId")
         }
         return PendingIntent.getActivity(
             context, 0, intent,
@@ -61,7 +63,10 @@ object Notify {
         )
     }
 
-    fun post(context: Context, id: Int, channel: String, title: String, text: String): Boolean {
+    /** PendingIntent opening a match's detail sheet via the `matchdaysiu://match/<id>` deep link. */
+    fun matchIntent(context: Context, matchId: String): PendingIntent = contentIntent(context, matchId)
+
+    fun post(context: Context, id: Int, channel: String, title: String, text: String, matchId: String = ""): Boolean {
         ensureChannels(context)
         if (!hasPostPermission(context)) return false
         return try {
@@ -70,7 +75,7 @@ object Notify {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setAutoCancel(true)
-                .setContentIntent(contentIntent(context))
+                .setContentIntent(contentIntent(context, matchId))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
             NotificationManagerCompat.from(context).notify(id, notification)
@@ -80,10 +85,10 @@ object Notify {
         }
     }
 
-    fun postQuietAware(context: Context, id: Int, channel: String, title: String, text: String): Boolean {
+    fun postQuietAware(context: Context, id: Int, channel: String, title: String, text: String, matchId: String = ""): Boolean {
         val s = AppStore.get()
         if (inQuietHours(s, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))) return false
-        return post(context, id, channel, title, text)
+        return post(context, id, channel, title, text, matchId)
     }
 
     fun cancelAll(context: Context) {

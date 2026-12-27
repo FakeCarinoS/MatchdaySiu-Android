@@ -12,8 +12,8 @@ android {
         applicationId = "com.fctools.matchdaysiu"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1001000
-        versionName = "0.1.1"
+        versionCode = 1004000
+        versionName = "0.1.4"
     }
 
     buildTypes {

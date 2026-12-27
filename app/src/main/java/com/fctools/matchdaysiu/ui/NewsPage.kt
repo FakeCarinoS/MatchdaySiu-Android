@@ -1,9 +1,14 @@
 package com.fctools.matchdaysiu.ui
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +33,10 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fctools.matchdaysiu.common.colorOf
@@ -62,6 +70,9 @@ fun NewsPage() {
     var menuId by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     CollapseOnScroll(listState)
+    var readerUrl by remember { mutableStateOf("") }
+    var readerTitle by remember { mutableStateOf("") }
+    BackHandler(enabled = s.newsReaderOpen) { s.newsReaderOpen = false }
 
     val expanded = isExpanded(s.layout)
     val all = s.newsItems
@@ -71,11 +82,28 @@ fun NewsPage() {
         s.markRead("${item.id ?: "0"}")
         val url = item.url ?: ""
         if (url.isEmpty()) return
+        readerUrl = url
+        readerTitle = item.headline ?: ""
+        s.newsReaderOpen = true
+    }
+
+    fun openExternal(url: String) {
+        if (url.isEmpty()) return
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
             toast(t("无法打开链接", "Cannot open link"))
         }
+    }
+
+    if (s.newsReaderOpen) {
+        NewsReaderView(
+            url = readerUrl,
+            title = readerTitle,
+            onClose = { s.newsReaderOpen = false },
+            onOpenExternal = { openExternal(readerUrl) },
+        )
+        return
     }
 
     fun favId(item: McNewsItem): String = "${item.id ?: "0"}"
@@ -276,3 +304,129 @@ private fun NewsRow(
 }
 
 private fun dayOf(value: String): String = if (value.length >= 10) value.substring(5, 10) else value
+
+/**
+ * In-app article reader (Android counterpart of harmony's ArkWeb reader).
+ * A WebView with a reader stylesheet injected after load: hides header/nav/cookie banners,
+ * enlarges body text following the app font scale and adapts to the night theme.
+ */
+@Composable
+private fun NewsReaderView(url: String, title: String, onClose: () -> Unit, onOpenExternal: () -> Unit) {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    val context = LocalContext.current
+    var loading by remember(url) { mutableStateOf(true) }
+    val dark = s.theme == "night"
+    val webView = remember(url) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadWithOverviewMode = true
+            settings.useWideViewPort = true
+            setBackgroundColor(android.graphics.Color.parseColor(if (dark) "#14161A" else "#F7FAF2"))
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    loading = true
+                }
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    loading = false
+                    if (view != null) injectReaderStyle(view, s)
+                }
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?,
+                ) {
+                    loading = false
+                }
+            }
+            loadUrl(url)
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            try {
+                webView.stopLoading()
+                webView.destroy()
+            } catch (_: Exception) {
+            }
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 16.dp, end = 16.dp, top = (s.contentTop + 8).dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colorOf(p.card))
+                    .clickableNoIndication(onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("‹", fontSize = 22.sp, color = colorOf(p.ink))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    if (title.isNotEmpty()) title else t("阅读原文", "Read article"),
+                    fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    t("应用内阅读 · 已隐藏导航干扰", "In-app reader · navigation hidden"),
+                    fontSize = 9.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                t("浏览器", "Browser"),
+                fontSize = 10.sp, color = colorOf(p.accent),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colorOf(p.accentSoft))
+                    .clickable(onClick = onOpenExternal)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, colorOf(s.edgeColor()), RoundedCornerShape(14.dp)),
+        ) {
+            AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+            if (loading) {
+                CircularProgressIndicator(
+                    Modifier.align(Alignment.Center).size(34.dp),
+                    color = colorOf(p.accent),
+                    strokeWidth = 3.dp,
+                )
+            }
+        }
+    }
+}
+
+private fun injectReaderStyle(view: WebView, s: AppStore) {
+    val scale = s.fontScale.coerceIn(0.9f, 1.3f)
+    val dark = s.theme == "night"
+    val bg = if (dark) "#14161a" else "#f7faf2"
+    val ink = if (dark) "#e6e9ec" else "#1b2a20"
+    val link = if (dark) "#8fc7ff" else "#1f6f4a"
+    val js = "(function(){var old=document.getElementById('mc-reader-style');if(old){old.remove();}" +
+        "var st=document.createElement('style');st.id='mc-reader-style';" +
+        "st.textContent='header,nav,aside,footer,[role=navigation],[class*=cookie],[class*=Cookie],[class*=newsletter]{display:none!important;}" +
+        "body{font-size:calc(16px * ${scale})!important;line-height:1.7!important;padding:12px!important;background:${bg}!important;color:${ink}!important;}" +
+        "img,video{max-width:100%!important;height:auto!important;}a{color:${link}!important;}';" +
+        "document.head.appendChild(st);})();"
+    try {
+        view.evaluateJavascript(js, null)
+    } catch (_: Exception) {
+    }
+}

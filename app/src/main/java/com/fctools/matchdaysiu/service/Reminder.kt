@@ -62,6 +62,7 @@ object ReminderService {
                     putExtra("index", i)
                     putExtra("title", title)
                     putExtra("text", text)
+                    putExtra("matchId", m.id ?: "")
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -86,6 +87,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val index = intent.getIntExtra("index", 0)
         val title = intent.getStringExtra("title") ?: "赛前提醒"
         val text = intent.getStringExtra("text") ?: ""
+        val matchId = intent.getStringExtra("matchId") ?: ""
         val s = AppStore.get()
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         // Read persisted settings when process was cold-started by the alarm.
@@ -104,6 +106,6 @@ class ReminderReceiver : BroadcastReceiver() {
             }
         }
         if (Notify.inQuietHours(quietStart, quietEnd, hour)) return
-        Notify.post(context, 2000 + index, Notify.CHANNEL_MATCH, title, text)
+        Notify.post(context, 2000 + index, Notify.CHANNEL_MATCH, title, text, matchId)
     }
 }

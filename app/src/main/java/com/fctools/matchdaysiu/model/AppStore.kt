@@ -2,11 +2,13 @@ package com.fctools.matchdaysiu.model
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import com.fctools.matchdaysiu.common.blobSecond
 import com.fctools.matchdaysiu.common.blobThird
 import com.fctools.matchdaysiu.common.mixToward
@@ -19,6 +21,8 @@ import com.fctools.matchdaysiu.common.withAlpha
 import com.fctools.matchdaysiu.data.DataRepository
 import com.fctools.matchdaysiu.data.McCacheEntry
 import com.fctools.matchdaysiu.data.McCardEntry
+import com.fctools.matchdaysiu.data.McCustomNameOverrides
+import com.fctools.matchdaysiu.data.McCustomNameView
 import com.fctools.matchdaysiu.data.McClubFile
 import com.fctools.matchdaysiu.data.McClubTeam
 import com.fctools.matchdaysiu.data.McEvent
@@ -33,6 +37,7 @@ import com.fctools.matchdaysiu.data.McSnapshot
 import com.fctools.matchdaysiu.data.McSquadTeam
 import com.fctools.matchdaysiu.data.McSquadsFile
 import com.fctools.matchdaysiu.data.McStandingRow
+import com.fctools.matchdaysiu.data.McStreamLink
 import com.fctools.matchdaysiu.data.McTeamNews
 import com.fctools.matchdaysiu.data.McTeamRef
 import com.fctools.matchdaysiu.data.McTeamStats
@@ -40,6 +45,8 @@ import com.fctools.matchdaysiu.data.McTeamStatsFile
 import com.fctools.matchdaysiu.data.McTransferTeam
 import com.fctools.matchdaysiu.data.McTransfersFile
 import com.fctools.matchdaysiu.data.McZhNamesFile
+import com.fctools.matchdaysiu.data.NameCatalog
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -105,9 +112,23 @@ class AppStore private constructor() {
     var dockModules by mutableStateOf<List<String>>(emptyList())
     var dockStyle by mutableStateOf("float")
     var dockCollapsed by mutableStateOf(false)
+    /** Dock look: smart (auto-collapse to orb while scrolling) / orb (floating ball only) / dock (always full). Mirrors harmony dockMode. */
+    var dockMode by mutableStateOf("smart")
+    /** Navigation chrome: auto (width breakpoint) / dock (bottom bar) / rail (side bar). User can switch any time. */
+    var navMode by mutableStateOf("auto")
     var notifyMatch by mutableStateOf(true)
     var notifyScore by mutableStateOf(true)
     var notifyNews by mutableStateOf(false)
+    /** Ongoing "live watch" notification while a home match is in progress (Android counterpart of harmony Live View). */
+    var notifyLiveView by mutableStateOf(true)
+    /** In-app news reader overlay (hides dock; mirrors harmony newsReaderOpen). */
+    var newsReaderOpen by mutableStateOf(false)
+    /** Live-stream import / playback state (Android-only extension). */
+    var pendingStreamUrl by mutableStateOf("")
+    var pendingStreamTitle by mutableStateOf("")
+    var streamLinks by mutableStateOf<Map<String, McStreamLink>>(emptyMap())
+    var playingStreamUrl by mutableStateOf("")
+    var playingStreamTitle by mutableStateOf("")
     var quietStart by mutableStateOf(23)
     var quietEnd by mutableStateOf(7)
     var autoTheme by mutableStateOf(false)
@@ -151,6 +172,8 @@ class AppStore private constructor() {
     var newsItems by mutableStateOf<List<McNewsItem>>(emptyList())
     var photos by mutableStateOf<Map<String, String>>(emptyMap())
     var monthsVersion by mutableStateOf(0)
+    var customNames by mutableStateOf(McCustomNameOverrides())
+    var dataVersion by mutableStateOf(0)
 
     // ---------- plain data ----------
     var snapshot: McSnapshot = McSnapshot()
@@ -205,6 +228,9 @@ class AppStore private constructor() {
             prefs = app.getSharedPreferences("matchday", Context.MODE_PRIVATE)
         }
         if (initJob?.isActive == true) return
+        // Data already loaded: an Activity recreation (e.g. rotation) must not show the
+        // loading gate again or wipe live patches. Only failed/unloaded states reload.
+        if (ready) return
         initJob = scope.launch {
             failed = ""
             ready = false
@@ -216,15 +242,6 @@ class AppStore private constructor() {
                 loadedMonths.clear()
                 loadedMonths.putAll(loaded.initialLoaded)
                 monthMatches = loaded.initialMonthMatches
-                squads = loaded.squads
-                clubs = loaded.clubs
-                transfers = loaded.transfers
-                market = loaded.market
-                names = loaded.names
-                zhNames = loaded.zhNames
-                cardIndex = loaded.cards
-                stats = loaded.stats
-                newsFile = loaded.newsFile
                 timelineData = null
                 photoLoadedShards.clear()
                 photos = emptyMap()
@@ -255,6 +272,24 @@ class AppStore private constructor() {
                 loadLiveCache()
                 loadNews()
                 loadSettings()
+                loadCustomNames()
+                loadStreamLinks()
+                // Heavy datasets (squads/club/transfers/market/names/cards/stats/news) load after
+                // the first frame; accessors read `dataVersion` so views refresh when they land.
+                scope.launch {
+                    val heavy = withContext(Dispatchers.IO) { loadHeavy(app) }
+                    squads = heavy.squads
+                    clubs = heavy.clubs
+                    transfers = heavy.transfers
+                    market = heavy.market
+                    names = heavy.names
+                    zhNames = heavy.zhNames
+                    cardIndex = heavy.cards
+                    stats = heavy.stats
+                    newsFile = heavy.newsFile
+                    loadNews()
+                    dataVersion++
+                }
             } catch (e: Exception) {
                 failed = e.message ?: "load failed"
                 ready = false
@@ -267,15 +302,6 @@ class AppStore private constructor() {
         val standings: Map<String, List<McStandingRow>>,
         val initialLoaded: Map<String, Boolean>,
         val initialMonthMatches: List<McMatch>,
-        val squads: McSquadsFile,
-        val clubs: McClubFile,
-        val transfers: McTransfersFile,
-        val market: McMarketFile,
-        val names: McNamesFile,
-        val zhNames: McZhNamesFile,
-        val cards: Map<String, McCardEntry>,
-        val stats: McTeamStatsFile,
-        val newsFile: McNewsFile,
     )
 
     private fun safeRead(name: String, block: () -> Unit): Unit {
@@ -313,6 +339,23 @@ class AppStore private constructor() {
             }
         }
         rows.sortWith(compareBy { it.start_utc ?: "" })
+        return Loaded(meta, standings, loaded, rows)
+    }
+
+    /** Heavy optional datasets (mirrors harmony's post-ready framed loading). */
+    private data class HeavyLoaded(
+        val squads: McSquadsFile,
+        val clubs: McClubFile,
+        val transfers: McTransfersFile,
+        val market: McMarketFile,
+        val names: McNamesFile,
+        val zhNames: McZhNamesFile,
+        val cards: Map<String, McCardEntry>,
+        val stats: McTeamStatsFile,
+        val newsFile: McNewsFile,
+    )
+
+    private fun loadHeavy(context: Context): HeavyLoaded {
         var squads = McSquadsFile()
         safeRead("squads") { squads = DataRepository.readSquads(context) }
         var clubs = McClubFile()
@@ -331,7 +374,7 @@ class AppStore private constructor() {
         safeRead("stats") { stats = DataRepository.readTeamStats(context) }
         var newsFile = McNewsFile()
         safeRead("news") { newsFile = DataRepository.readNews(context) }
-        return Loaded(meta, standings, loaded, rows, squads, clubs, transfers, market, names, zhNames, cards, stats, newsFile)
+        return HeavyLoaded(squads, clubs, transfers, market, names, zhNames, cards, stats, newsFile)
     }
 
     // ---------- months / matches ----------
@@ -528,6 +571,20 @@ class AppStore private constructor() {
                 wallPaletteCache = wallPalette(wallAccent, wallSoft, wallHero)
             }
             return wallPaletteCache!!
+        }
+        if (theme == "dynyou") {
+            // Android-exclusive: accent follows the system Material You palette (API 31+).
+            val c = ctx
+            if (c == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return palette("paper")
+            val cacheKey = "dynyou|${System.currentTimeMillis() / 60000}"
+            if (customCache == null || customCacheKey != cacheKey) {
+                val scheme = androidx.compose.material3.dynamicLightColorScheme(c)
+                val accent = "%06X".format(0xFFFFFF and scheme.primary.toArgb())
+                val soft = "%06X".format(0xFFFFFF and scheme.primaryContainer.copy(alpha = 0.55f).toArgb())
+                customCache = palette("paper").copy(accent = accent, accentSoft = soft, navActive = accent)
+                customCacheKey = cacheKey
+            }
+            return customCache ?: palette("paper")
         }
         return palette(theme)
     }
@@ -797,73 +854,114 @@ class AppStore private constructor() {
     }
 
     // ---------- static data accessors ----------
-    fun squad(teamId: String): McSquadTeam? = (squads.teams ?: emptyMap())[teamId]
+    fun squad(teamId: String): McSquadTeam? = dataVersion.let { (squads.teams ?: emptyMap())[teamId] }
 
-    fun club(teamId: String): McClubTeam? = (clubs.teams ?: emptyMap())[teamId]
+    fun club(teamId: String): McClubTeam? = dataVersion.let { (clubs.teams ?: emptyMap())[teamId] }
 
-    fun transferTeam(teamId: String): McTransferTeam? = (transfers.teams ?: emptyMap())[teamId]
+    fun transferTeam(teamId: String): McTransferTeam? = dataVersion.let { (transfers.teams ?: emptyMap())[teamId] }
 
     fun marketOf(playerId: String): McMarketPlayer? {
         if (playerId.isEmpty()) return null
-        return (market.players ?: emptyMap())[playerId]
+        return dataVersion.let { (market.players ?: emptyMap())[playerId] }
     }
 
     fun playerValue(playerId: String): Double = marketOf(playerId)?.value ?: 0.0
 
     fun cardOf(playerId: String): McCardEntry? {
         if (playerId.isEmpty()) return null
-        return cardIndex[playerId]
+        return dataVersion.let { cardIndex[playerId] }
     }
 
-    private fun nameKey(text: String): String {
-        val lowered = Normalizer.normalize(text, Normalizer.Form.NFKD)
-            .replace(Regex("[\\u0300-\\u036f]"), "")
-            .lowercase()
-        return lowered.split('-', '\'', '.', '’')
-            .joinToString(" ")
-            .split(Regex("\\s+"))
-            .filter { it.isNotEmpty() }
-            .joinToString(" ")
+    fun playerName(id: String, fallback: String): String =
+        NameCatalog.playerNameFrom(id, fallback, customNames, names, zhNames, lang == "zh")
+
+    fun playerShort(id: String, fallback: String): String =
+        NameCatalog.playerShortFrom(id, fallback, customNames, names, zhNames, lang == "zh")
+
+    fun canonicalName(text: String): String =
+        NameCatalog.canonicalNameFrom(text, customNames, names, zhNames, lang == "zh")
+
+    fun setCustomPlayerName(id: String, fallback: String, display: String) {
+        val clean = NameCatalog.cleanCustomDisplay(display)
+        if (clean.isEmpty()) return
+        customNames = NameCatalog.putCustomName(customNames, id, fallback, clean, System.currentTimeMillis())
+        saveCustomNames()
     }
 
-    fun playerName(id: String, fallback: String): String {
-        val canonical = canonicalName(fallback)
-        val zh = zhName(id, canonical)
-        if (zh.isNotEmpty()) return zh
-        val entry = (names.players ?: emptyMap())[id]
-        if (entry != null && !(entry.name ?: "").isEmpty()) return entry.name ?: canonical
-        return canonical
+    fun clearCustomPlayerName(id: String, fallback: String) {
+        customNames = NameCatalog.removeCustomName(customNames, id, fallback)
+        saveCustomNames()
     }
 
-    private fun zhName(id: String, canonical: String): String {
-        if (lang != "zh") return ""
-        val byId = (zhNames.players ?: emptyMap())[id]
-        if (!byId.isNullOrEmpty()) return byId
-        return (zhNames.aliases ?: emptyMap())[nameKey(canonical)] ?: ""
+    fun clearAllCustomNames() {
+        customNames = McCustomNameOverrides()
+        saveCustomNames()
     }
 
-    fun playerShort(id: String, fallback: String): String {
-        val full = playerName(id, fallback)
-        val zh = zhName(id, full)
-        if (zh.isNotEmpty()) {
-            val parts = zh.split("·")
-            return if (parts.size > 1) parts.last() else zh
+    fun customNameList(): List<McCustomNameView> = NameCatalog.listCustomNames(customNames)
+
+    fun customNameFor(id: String, fallback: String): String =
+        NameCatalog.customNameFor(customNames, id, fallback)
+
+    private fun loadCustomNames() {
+        val p = prefs ?: return
+        customNames = NameCatalog.parseCustomNames(p.getString("customNameOverrides", "") ?: "")
+    }
+
+    private fun saveCustomNames() {
+        val p = prefs ?: return
+        p.edit().putString("customNameOverrides", DataRepository.gson.toJson(customNames)).apply()
+    }
+
+    // ---------- imported live-stream links ----------
+    private fun loadStreamLinks() {
+        val p = prefs ?: return
+        val raw = p.getString("streamLinks", "") ?: ""
+        streamLinks = try {
+            if (raw.isEmpty()) emptyMap()
+            else DataRepository.gson.fromJson<Map<String, McStreamLink>>(raw, object : TypeToken<Map<String, McStreamLink>>() {}.type) ?: emptyMap()
+        } catch (e: Exception) {
+            emptyMap()
         }
-        if (full.length <= 12) return full
-        val words = full.split(" ")
-        if (words.size > 1 && words.last().length > 1) return words.last()
-        return full
     }
 
-    fun canonicalName(text: String): String {
-        if (text.isEmpty()) return text
-        val key = nameKey(text)
-        val zhHit = (zhNames.aliases ?: emptyMap())[key]
-        if (zhHit != null && lang == "zh") return zhHit
-        return (names.aliases ?: emptyMap())[key] ?: text
+    private fun saveStreamLinks() {
+        try {
+            prefs?.edit()?.putString("streamLinks", DataRepository.gson.toJson(streamLinks))?.apply()
+        } catch (_: Exception) {
+        }
     }
 
-    fun teamStats(teamId: String): McTeamStats? = (stats.teams ?: emptyMap())[teamId]
+    fun streamOf(matchId: String): McStreamLink? = streamLinks[matchId]
+
+    fun setStream(matchId: String, url: String, title: String) {
+        if (matchId.isEmpty() || url.isEmpty()) return
+        val next = LinkedHashMap(streamLinks)
+        next[matchId] = McStreamLink(url = url, title = title, addedAt = System.currentTimeMillis())
+        streamLinks = next
+        saveStreamLinks()
+    }
+
+    fun removeStream(matchId: String) {
+        if (!streamLinks.containsKey(matchId)) return
+        val next = LinkedHashMap(streamLinks)
+        next.remove(matchId)
+        streamLinks = next
+        saveStreamLinks()
+    }
+
+    fun playStream(url: String, title: String) {
+        if (url.isEmpty()) return
+        playingStreamTitle = title
+        playingStreamUrl = url
+    }
+
+    fun stopStream() {
+        playingStreamUrl = ""
+        playingStreamTitle = ""
+    }
+
+    fun teamStats(teamId: String): McTeamStats? = dataVersion.let { (stats.teams ?: emptyMap())[teamId] }
 
     fun loadNews() {
         val block: McTeamNews? = (newsFile.teams ?: emptyMap())[homeId]
@@ -939,6 +1037,14 @@ class AppStore private constructor() {
                 imStyle = if (imLevel.isNaN()) 1 else min(4, max(0, imLevel.roundToInt()))
                 dockStyle = asStr(map["dockStyle"], "float")
                 dockModules = sanitizeDock(splitList(asStr(map["dockModules"], "")))
+                dockMode = when (asStr(map["dockMode"], "smart")) {
+                    "orb", "dock" -> asStr(map["dockMode"], "smart")
+                    else -> "smart"
+                }
+                navMode = when (asStr(map["navMode"], "auto")) {
+                    "dock", "rail" -> asStr(map["navMode"], "auto")
+                    else -> "auto"
+                }
                 homeCards = splitList(asStr(map["homeCards"], ""))
                 bgVeilStrength = asNum(map["bgVeil"], 62.0).let { if (it.isNaN()) 62 else it.roundToInt() }
                 glow = asBool(map["glow"], false)
@@ -952,6 +1058,7 @@ class AppStore private constructor() {
                 notifyMatch = asBool(map["notifyMatch"], true)
                 notifyScore = asBool(map["notifyScore"], true)
                 notifyNews = asBool(map["notifyNews"], false)
+                notifyLiveView = asBool(map["notifyLiveView"], true)
                 quietStart = asNum(map["quietStart"], 23.0).let { if (it.isNaN()) 23 else it.roundToInt() }
                 quietEnd = asNum(map["quietEnd"], 7.0).let { if (it.isNaN()) 7 else it.roundToInt() }
                 autoTheme = asBool(map["autoTheme"], false)
@@ -974,6 +1081,19 @@ class AppStore private constructor() {
 
     fun saveSettings() {
         if (!settingsLoaded) return
+        handler.removeCallbacks(saveRunnable)
+        handler.postDelayed(saveRunnable, 280)
+    }
+
+    private val saveRunnable = Runnable { writeSettingsNow() }
+
+    fun flushSettings() {
+        if (!settingsLoaded) return
+        handler.removeCallbacks(saveRunnable)
+        writeSettingsNow()
+    }
+
+    private fun writeSettingsNow() {
         val p = prefs ?: return
         val map = LinkedHashMap<String, Any>()
         map["lang"] = lang
@@ -987,6 +1107,8 @@ class AppStore private constructor() {
         map["imStyle"] = imStyle
         map["dockStyle"] = dockStyle
         map["dockModules"] = dockModules.joinToString("|")
+        map["dockMode"] = dockMode
+        map["navMode"] = navMode
         map["homeCards"] = homeCards.joinToString("|")
         map["bgVeil"] = "$bgVeilStrength"
         map["glow"] = if (glow) "1" else "0"
@@ -1000,6 +1122,7 @@ class AppStore private constructor() {
         map["notifyMatch"] = notifyMatch
         map["notifyScore"] = notifyScore
         map["notifyNews"] = notifyNews
+        map["notifyLiveView"] = notifyLiveView
         map["quietStart"] = quietStart
         map["quietEnd"] = quietEnd
         map["autoTheme"] = autoTheme
@@ -1326,6 +1449,8 @@ class AppStore private constructor() {
         dockStyle = "float"
         dockModules = emptyList()
         dockCollapsed = false
+        dockMode = "smart"
+        navMode = "auto"
         homeCards = emptyList()
         quickHidden = emptyList()
         fontScale = 1f
@@ -1344,6 +1469,7 @@ class AppStore private constructor() {
         notifyMatch = true
         notifyScore = true
         notifyNews = false
+        notifyLiveView = true
         quietStart = 23
         quietEnd = 7
         readNews = emptyList()
@@ -1357,15 +1483,20 @@ class AppStore private constructor() {
         clearCache("live")
         recomputeHome()
         loadNews()
-        saveSettings()
+        flushSettings()
     }
 
     fun clearAllData() {
         resetAllSettings()
         clearCache("all")
+        streamLinks = emptyMap()
+        saveStreamLinks()
+        pendingStreamUrl = ""
+        pendingStreamTitle = ""
+        stopStream()
         liveNews = emptyList()
         loadNews()
-        saveSettings()
+        flushSettings()
     }
 
     fun setBackground(uri: String) {
@@ -1450,12 +1581,41 @@ class AppStore private constructor() {
     }
 
     // ---------- dock scroll collapse ----------
+    /** True when navigation should use the left rail (side bar). */
+    fun useRail(): Boolean = when (navMode) {
+        "rail" -> true
+        "dock" -> false
+        else -> layout != "compact"
+    }
+
+    /** Tap on the orb in smart mode: bring the dock back and keep it open. */
+    fun restoreDock() {
+        handler.removeCallbacks(uncollapse)
+        holdDockOpen()
+    }
+
+    // Mirror harmony v0.1.3: a short guard window after dock taps / module switches / orb restore
+    // stops a still-settling scroll from collapsing the dock again (the "orb flash" bug).
+    private var dockGuardUntil: Long = 0L
+
+    fun guardDock() {
+        dockGuardUntil = System.currentTimeMillis() + 500
+    }
+
+    fun holdDockOpen() {
+        dockCollapsed = false
+        guardDock()
+    }
+
     fun noteScrollStart() {
+        if (dockMode != "smart") return
+        if (System.currentTimeMillis() < dockGuardUntil) return
         handler.removeCallbacks(uncollapse)
         if (!dockCollapsed) dockCollapsed = true
     }
 
     fun noteScrollStop() {
+        if (dockMode != "smart") return
         handler.removeCallbacks(uncollapse)
         handler.postDelayed(uncollapse, 650)
     }

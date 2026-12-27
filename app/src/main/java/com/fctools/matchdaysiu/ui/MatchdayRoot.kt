@@ -36,8 +36,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.fctools.matchdaysiu.LoadingOrError
 import com.fctools.matchdaysiu.common.blobSecond
 import com.fctools.matchdaysiu.common.blobThird
+import com.fctools.matchdaysiu.common.AppInfo
 import com.fctools.matchdaysiu.common.colorOf
 import com.fctools.matchdaysiu.common.compLabel
 import com.fctools.matchdaysiu.common.t
@@ -77,7 +81,7 @@ fun MatchdayRoot() {
     val s = AppStore.get()
     val p = s.themePalette()
     val context = LocalContext.current
-    val rail = isRail(s.layout)
+    val rail = s.useRail()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     Box(Modifier.fillMaxSize().background(colorOf(p.bg))) {
@@ -103,12 +107,8 @@ fun MatchdayRoot() {
             BottomScrim()
         }
 
-        if (s.ready && !rail) {
-            FloatingDock(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = if (s.contentBottom > 92) (s.contentBottom - 98).dp else 6.dp),
-            )
+        if (s.ready && !rail && !s.newsReaderOpen) {
+            FloatingDock()
         }
     }
 
@@ -126,6 +126,16 @@ fun MatchdayRoot() {
                 }
             }
         }
+    }
+
+    // Browser share (ACTION_SEND) -> pick the match this live-stream link belongs to.
+    if (s.ready && s.pendingStreamUrl.isNotEmpty()) {
+        StreamImportSheet()
+    }
+
+    // Full-screen in-app live stream player (drawn last so it covers every page/sheet).
+    if (s.playingStreamUrl.isNotEmpty()) {
+        StreamPlayerOverlay()
     }
 }
 
@@ -314,7 +324,7 @@ private fun SideRail() {
         Spacer(Modifier.weight(1f))
         if (expanded) {
             Text(
-                "v0.1.1-android",
+                "v${AppInfo.APP_VERSION}-android",
                 fontSize = 9.sp,
                 color = colorOf(p.muted),
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -375,58 +385,178 @@ private fun RailItem(key: String, full: Boolean) {
     }
 }
 
+/**
+ * Floating navigation host. Mirrors harmony `FloatingDock.ets` dock modes:
+ *  - smart: full dock; scrolling collapses it into an orb, tapping the orb restores the dock
+ *  - orb:   only a floating orb; tapping fans out the other sections as an arc of bubbles
+ *  - dock:  the complete dock stays visible at all times
+ */
 @Composable
-private fun FloatingDock(modifier: Modifier = Modifier) {
+private fun FloatingDock() {
     val s = AppStore.get()
     val p = s.themePalette()
     val items = s.dockList()
-    val collapsed = s.dockCollapsed
-    val capsuleHeight by animateDpAsState(if (collapsed) 44.dp else 62.dp, label = "capsuleH")
+    val bottomPad = if (s.contentBottom > 92) (s.contentBottom - 98).dp else 6.dp
+    // After a module switch, keep the dock open through the scroll that may still be settling.
+    LaunchedEffect(s.module) {
+        if (s.dockMode == "smart" && !s.dockCollapsed) s.guardDock()
+    }
+    Box(Modifier.fillMaxSize()) {
+        when (s.dockMode) {
+            "orb" -> OrbNav(items, s, p, bottomPad)
+            "smart" -> if (s.dockCollapsed) {
+                OrbButton(
+                    s, p, open = false, onTap = { s.restoreDock() },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = bottomPad + 6.dp),
+                )
+            } else {
+                DockCapsule(s, p, items, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPad))
+            }
+            else -> DockCapsule(s, p, items, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPad))
+        }
+    }
+}
+
+@Composable
+private fun DockCapsule(s: AppStore, p: com.fctools.matchdaysiu.common.McPalette, items: List<String>, modifier: Modifier = Modifier) {
     val dockWidth = 58 * items.size + 16
-    Column(
+    Row(
         modifier = modifier
             .width(dockWidth.dp)
-            .height(capsuleHeight + 20.dp)
-            .padding(top = 10.dp, bottom = 10.dp)
-            .clip(RoundedCornerShape((capsuleHeight.value / 2f + 4f).dp))
-            .background(colorOf(withAlpha(p.navBg, if (frostedOn(s)) 0.8 else 0.96)))
-            .border(1.dp, colorOf(s.edgeColor()), RoundedCornerShape((capsuleHeight.value / 2f + 4f).dp))
-            .padding(horizontal = 8.dp),
+            .height(62.dp)
+            .clip(RoundedCornerShape(31.dp))
+            .background(colorOf(withAlpha(p.card, if (frostedOn(s)) 0.8 else 0.96)))
+            .border(1.dp, colorOf(s.edgeColor()), RoundedCornerShape(31.dp))
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            for (key in items) {
-                val selected = s.module == key
-                Column(
-                    modifier = Modifier
-                        .width(58.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (selected) colorOf(withAlpha(p.accent, 0.6)) else Color.Transparent)
-                        .clickable { if (s.module != key) s.module = key },
-                    verticalArrangement = Arrangement.spacedBy(if (collapsed) 0.dp else 2.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = moduleIcon(key, selected),
-                        contentDescription = moduleLabel(key),
-                        tint = if (selected) Color.White else colorOf(p.inkSoft),
-                        modifier = Modifier.size(if (collapsed) 19.dp else 20.dp),
-                    )
-                    Text(
-                        moduleShort(key),
-                        fontSize = if (collapsed) 9.sp else 10.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) Color.White else colorOf(p.inkSoft),
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                    )
+        for (key in items) {
+            val selected = s.module == key
+            Column(
+                modifier = Modifier
+                    .width(58.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (selected) colorOf(withAlpha(p.accent, 0.6)) else Color.Transparent)
+                    .clickable {
+                        if (s.dockMode == "smart") s.guardDock()
+                        if (s.module != key) s.module = key
+                    },
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = moduleIcon(key, selected),
+                    contentDescription = moduleLabel(key),
+                    tint = if (selected) Color.White else colorOf(p.inkSoft),
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    moduleShort(key),
+                    fontSize = 10.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) Color.White else colorOf(p.inkSoft),
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrbButton(
+    s: AppStore,
+    p: com.fctools.matchdaysiu.common.McPalette,
+    open: Boolean,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(colorOf(withAlpha(p.card, if (frostedOn(s)) 0.9 else 0.98)))
+            .border(1.2.dp, colorOf(withAlpha(p.accent, if (open) 0.72 else 0.42)), CircleShape)
+            .clickableNoIndication(onTap),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (open) {
+            Text("×", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+        } else {
+            Icon(
+                imageVector = moduleIcon(s.module, true),
+                contentDescription = if (s.dockMode == "smart") t("恢复底部导航", "Restore dock") else t("展开导航", "Open navigation"),
+                tint = colorOf(p.accent),
+                modifier = Modifier.size(23.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OrbNav(items: List<String>, s: AppStore, p: com.fctools.matchdaysiu.common.McPalette, bottomPad: Dp) {
+    var open by remember { mutableStateOf(false) }
+    val satellites = items.filter { it != s.module }
+    LaunchedEffect(s.dockMode) { open = false }
+    Box(Modifier.fillMaxSize()) {
+        if (open) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(colorOf(withAlpha("#04170F", 0.14)))
+                    .clickableNoIndication { open = false }
+            )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = bottomPad + 70.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (key in satellites) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickableNoIndication {
+                                open = false
+                                if (s.module != key) s.module = key
+                            }
+                            .padding(2.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(colorOf(withAlpha(p.card, if (frostedOn(s)) 0.88 else 0.98)))
+                                .border(1.dp, colorOf(s.edgeColor()), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = moduleIcon(key, false),
+                                contentDescription = moduleLabel(key),
+                                tint = colorOf(p.accent),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Text(
+                            moduleShort(key),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colorOf(p.ink),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
+        OrbButton(
+            s, p, open = open, onTap = { open = !open },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = bottomPad + 6.dp),
+        )
     }
 }
 

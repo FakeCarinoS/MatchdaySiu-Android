@@ -2,8 +2,8 @@ package com.fctools.matchdaysiu.common
 
 object AppInfo {
     const val APP_NAME = "MatchdaySiu"
-    const val APP_VERSION = "0.1.1"
-    const val APP_BUILD = "1001000"
+    const val APP_VERSION = "0.1.4"
+    const val APP_BUILD = "1004000"
     const val APP_AUTHOR = "FakeCarinoS"
     const val APP_REPO_URL = "https://github.com/FakeCarinoS/MatchdaySiu"
     const val APP_ISSUES_URL = "https://github.com/FakeCarinoS/MatchdaySiu/issues"

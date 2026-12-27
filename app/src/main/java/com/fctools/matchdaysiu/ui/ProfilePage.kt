@@ -44,7 +44,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -141,6 +143,7 @@ fun ProfilePage() {
     var nickDraft by remember { mutableStateOf("") }
     var favTab by remember { mutableStateOf("match") }
     var followOpen by remember { mutableStateOf(false) }
+    var streamSheetOpen by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -222,12 +225,18 @@ fun ProfilePage() {
         }
     }
 
+    val profileScroll = rememberScrollState()
+    LaunchedEffect(profileScroll) {
+        snapshotFlow { profileScroll.isScrollInProgress }.distinctUntilChanged().collect { moving ->
+            if (moving) s.noteScrollStart() else s.noteScrollStop()
+        }
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(profileScroll)
                 .padding(
                     start = 16.dp, end = 16.dp,
                     top = (s.contentTop + 8).dp,
@@ -292,7 +301,7 @@ fun ProfilePage() {
                 onRemoveNews = { item, index -> s.favNewsToggle(item.id ?: index.toString()) },
             )
 
-            ProfileMenuSection(onNavigate = { openSettings(it) })
+            ProfileMenuSection(onNavigate = { openSettings(it) }, onStreams = { streamSheetOpen = true })
 
             Text(
                 t("数据为编译期快照，联网可更新", "Bundled snapshot, refreshable online"),
@@ -349,6 +358,10 @@ fun ProfilePage() {
                 }
             }
         }
+    }
+
+    if (streamSheetOpen) {
+        StreamManagerSheet(onDismiss = { streamSheetOpen = false })
     }
 }
 
@@ -599,7 +612,7 @@ private fun ProfileFavSection(
 }
 
 @Composable
-private fun ProfileMenuSection(onNavigate: (String) -> Unit) {
+private fun ProfileMenuSection(onNavigate: (String) -> Unit, onStreams: () -> Unit = {}) {
     val s = AppStore.get()
     val p = s.themePalette()
     Column(
@@ -607,6 +620,7 @@ private fun ProfileMenuSection(onNavigate: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ProfileMenuRow("settings", t("设置中心", "Settings"), t("外观 · 通知 · 底栏 · 数据", "Look · alerts · dock · data")) { onNavigate("root") }
+        ProfileMenuRow("stream", t("直播链接", "Live stream links"), t("已存 ${s.streamLinks.size} 条 · 粘贴或管理", "${s.streamLinks.size} saved · paste/manage")) { onStreams() }
         ProfileMenuRow("club", t("主队与背景", "Club & wallpaper"), t("壁纸、主队、光晕", "Wallpaper, club, glow")) { onNavigate("wallpaper") }
         ProfileMenuRow("teamdata", t("数据与缓存", "Data & cache"), t("缓存、导出、联网", "Cache, export, live")) { onNavigate("data") }
         ProfileMenuRow("news", t("通知与提醒", "Notifications"), t("开赛、比分、免打扰", "Kickoff, score, quiet")) { onNavigate("notify") }
@@ -628,6 +642,8 @@ private fun ProfileMenuRow(icon: String, title: String, desc: String, onTap: () 
         ) {
             if (icon == "settings") {
                 Icon(Icons.Filled.Settings, contentDescription = null, tint = colorOf(p.accent), modifier = Modifier.size(16.dp))
+            } else if (icon == "stream") {
+                Text("📺", fontSize = 14.sp)
             } else {
                 Icon(moduleIcon(icon, true), contentDescription = null, tint = colorOf(p.accent), modifier = Modifier.size(16.dp))
             }

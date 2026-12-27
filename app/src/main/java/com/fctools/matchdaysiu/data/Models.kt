@@ -1,4 +1,4 @@
-﻿package com.fctools.matchdaysiu.data
+package com.fctools.matchdaysiu.data
 
 // Data structures mirroring the bundled JSON schema (same source as harmony-app rawfile).
 // Every field is nullable with a default so Gson can populate partial objects safely.
@@ -394,4 +394,11 @@ data class McCacheEntry(
     val key: String,
     val label: String,
     val size: Long,
+)
+
+/** A user-imported live-stream link attached to one match (persisted locally). */
+data class McStreamLink(
+    var url: String = "",
+    var title: String = "",
+    var addedAt: Long = 0L,
 )

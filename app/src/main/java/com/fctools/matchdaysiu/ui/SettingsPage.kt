@@ -24,11 +24,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +56,7 @@ import com.fctools.matchdaysiu.common.withAlpha
 import com.fctools.matchdaysiu.model.AppStore
 import com.fctools.matchdaysiu.model.MODULES
 import com.fctools.matchdaysiu.service.Live
+import com.fctools.matchdaysiu.service.LiveWatch
 import com.fctools.matchdaysiu.service.Notify
 import com.fctools.matchdaysiu.service.ReminderService
 import java.io.File
@@ -71,11 +74,26 @@ private fun pageTitle(page: String): String = when (page) {
     "wallpaper" -> t("壁纸与主队", "Wallpaper")
     "material" -> t("磨砂与材质", "Frosted glass")
     "notify" -> t("通知与提醒", "Notifications")
-    "dock" -> t("底部导航栏", "Bottom navigation")
+    "dock" -> t("导航与底栏", "Navigation & dock")
+    "names" -> t("球员叫法", "Player names")
     "data" -> t("数据与存储", "Data & storage")
     "live" -> t("数据更新", "Data updates")
     "about" -> t("关于", "About")
     else -> t("设置中心", "Settings")
+}
+
+private fun navSummary(s: AppStore): String {
+    val mode = when (s.navMode) {
+        "rail" -> t("侧边栏", "Side bar")
+        "dock" -> t("底栏", "Dock")
+        else -> t("自动", "Auto")
+    }
+    val dockMode = when (s.dockMode) {
+        "orb" -> t("仅悬浮球", "Orb")
+        "dock" -> t("仅底栏", "Dock")
+        else -> t("智能收纳", "Smart")
+    }
+    return if (s.navMode == "rail") mode else "$mode · $dockMode · ${s.dockList().size}${t(" 项", " items")}"
 }
 
 /** Settings center: root index + look / wallpaper / material / notify / dock / live / data / about sub-pages. Mirrors `view/SettingsPage.ets`. */
@@ -130,6 +148,7 @@ fun SettingsPage(
                     "material" -> MaterialSettings(s)
                     "notify" -> NotifySettings(s)
                     "dock" -> DockSettings(s)
+                    "names" -> NamesSettings(s)
                     "live" -> LiveSettings(s)
                     "data" -> DataSettings(s)
                     "about" -> AboutSettings()
@@ -146,7 +165,88 @@ fun SettingsPage(
 // ---------------------------------------------------------------------------
 
 @Composable
+private fun NamesSettings(s: AppStore) {
+    val toast = rememberToast()
+    var confirmAll by remember { mutableStateOf(false) }
+    SectionTitle(t("球员叫法", "Player names"), t("仅保存在本机", "Local only"))
+    val list = s.customNameList()
+    if (list.isEmpty()) {
+        SettingsCard {
+            Text(
+                t(
+                    "还没有自定义叫法。打开球员卡片，点名字旁的“改叫法”即可添加。",
+                    "No custom names yet. Open a player card and tap Rename to add one.",
+                ),
+                fontSize = 12.sp, color = colorOf(s.themePalette().muted),
+            )
+        }
+    } else {
+        SettingsCard {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                list.forEach { item ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                item.display,
+                                fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                color = colorOf(s.themePalette().ink),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (item.source.isNotEmpty()) item.source else item.aliasKey,
+                                fontSize = 9.sp, color = colorOf(s.themePalette().muted),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            t("恢复默认", "Use default"),
+                            fontSize = 10.sp, color = colorOf(s.themePalette().accent),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colorOf(s.themePalette().accentSoft))
+                                .clickable {
+                                    s.clearCustomPlayerName(item.id, item.source)
+                                    toast(t("已恢复默认叫法", "Default name restored"))
+                                }
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            t("恢复全部默认叫法", "Restore all default names"),
+            fontSize = 11.sp, color = colorOf(s.themePalette().accent),
+            modifier = Modifier
+                .clickable { confirmAll = true }
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+        )
+    }
+    if (confirmAll) {
+        AlertDialog(
+            onDismissRequest = { confirmAll = false },
+            title = { Text(t("恢复全部默认叫法", "Restore all default names")) },
+            text = {
+                Text(t("将清除所有自定义球员叫法，操作不可撤销。", "All custom player display names will be removed. This cannot be undone."))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    s.clearAllCustomNames()
+                    confirmAll = false
+                    toast(t("已恢复全部默认叫法", "All default names restored"))
+                }) { Text(t("确认", "Confirm")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(t("取消", "Cancel")) } },
+        )
+    }
+}
+
+@Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
+    // (shared card container)
     val s = AppStore.get()
     Box(Modifier.fillMaxWidth().cardSurface(s, 18.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) { content() }
@@ -282,10 +382,11 @@ private fun SettingsRoot(s: AppStore, onNavigate: (String) -> Unit) {
         EntryRow("look", t("主题与语言", "Theme & language"), t("配色、语言、字体", "Palette, language, text")) { onNavigate("look") }
         EntryRow("wallpaper", t("壁纸与主队", "Wallpaper & club"), if (s.bgUri.isNotEmpty()) t("已设壁纸", "Custom photo") else t("默认渐变", "Default")) { onNavigate("wallpaper") }
         EntryRow("material", t("磨砂与材质", "Frosted glass"), "${s.glassStrength}%") { onNavigate("material") }
+        EntryRow("names", t("球员叫法", "Player names"), t("自定义显示名称", "Custom display names")) { onNavigate("names") }
     }
     SectionTitle(t("导航与通知", "Navigation & alerts"))
     SettingsCard {
-        EntryRow("dock", t("底部导航栏", "Bottom navigation"), t("${s.dockList().size} 项", "${s.dockList().size} items")) { onNavigate("dock") }
+        EntryRow("dock", t("导航与底栏", "Navigation & dock"), navSummary(s)) { onNavigate("dock") }
         EntryRow("notify", t("通知与提醒", "Notifications & alerts"), "$onCount/3 ${t("开启", "on")}") { onNavigate("notify") }
     }
     SectionTitle(t("数据", "Data"))
@@ -326,6 +427,7 @@ private fun LookSettings(s: AppStore) {
     SectionTitle(t("配色", "Palette"), t("深色主题下自动切换状态栏图标颜色", "Status bar icons follow the theme"))
     val themes = listOf(
         Triple("paper", t("云白 · 蓝", "Cloud"), arrayOf("#F1F3F5", "#FFFFFF", "#0A59F7")),
+        Triple("dynyou", t("系统取色 · You", "Material You"), arrayOf("#E8F0FE", "#FFFFFF", "#0A59F7")),
         Triple("mist", t("青碧 · 绿", "Teal"), arrayOf("#EDF3F2", "#FFFFFF", "#0F766E")),
         Triple("night", t("夜幕 · 深", "Night"), arrayOf("#000000", "#1C1C1E", "#4C8DFF")),
         Triple("sand", t("米黄 · 暖", "Sand"), arrayOf("#F6F1E4", "#FFFCF4", "#A8761E")),
@@ -572,6 +674,16 @@ private fun NotifySettings(s: AppStore) {
             s.saveSettings()
         }
         SettingsSwitchRow(
+            t("比赛实况窗", "Live match notice"),
+            t("主队比赛进行中时显示常驻比分通知，点击直达比赛详情；比赛结束自动移除",
+              "Ongoing score notification while a home match is live; tap to open the match; removed when it ends"),
+            s.notifyLiveView,
+        ) { value ->
+            s.notifyLiveView = value
+            s.saveSettings()
+            if (!value) LiveWatch.stop(context)
+        }
+        SettingsSwitchRow(
             t("新闻推送", "News alerts"),
             t("应用在前台刷新时，发现新的主队动态会发送通知", "When refreshing in the foreground, alerts on new home-team stories"),
             s.notifyNews,
@@ -639,6 +751,60 @@ private fun HourStepper(hour: Int, onChange: (Int) -> Unit) {
 private fun DockSettings(s: AppStore) {
     val p = s.themePalette()
     val toast = rememberToast()
+    SectionTitle(t("导航方式", "Navigation style"), t("随时切换侧边栏或底部导航栏，不再只由屏幕宽度决定", "Switch between side bar and bottom dock any time — no longer width-only"))
+    SettingsCard {
+        ChipRow {
+            McChip(t("自动", "Auto"), active = s.navMode == "auto", compact = true) {
+                s.navMode = "auto"; s.saveSettings()
+            }
+            McChip(t("底部导航栏", "Bottom dock"), active = s.navMode == "dock", compact = true) {
+                s.navMode = "dock"; s.saveSettings()
+            }
+            McChip(t("侧边栏", "Side bar"), active = s.navMode == "rail", compact = true) {
+                s.navMode = "rail"; s.saveSettings()
+            }
+        }
+        Text(
+            when (s.navMode) {
+                "rail" -> t("固定使用左侧边栏（窄屏为紧凑图标栏）", "Always use the left side rail (a compact icon rail on narrow screens)")
+                "dock" -> t("固定使用底部导航栏，宽屏也不切换为侧边栏", "Always use the bottom dock, even on wide screens")
+                else -> t("按屏幕宽度自动选择：手机用底栏、宽屏用侧边栏", "Choose by screen width: dock on phones, side rail on wide screens")
+            },
+            fontSize = 10.sp, color = colorOf(p.muted),
+        )
+    }
+    if (s.navMode == "rail") {
+        SettingsCard {
+            Text(
+                t("当前使用侧边栏，底栏形态与顺序设置暂时隐藏；切回“底部导航栏”或“自动”即可调整。",
+                    "The side bar is active, so dock look and order settings are hidden. Switch back to Bottom dock or Auto to edit them."),
+                fontSize = 11.sp, color = colorOf(p.muted),
+            )
+        }
+        return
+    }
+    SectionTitle(t("导航栏形态", "Navigation style"), t("选择底栏、悬浮球或随滚动自动切换", "Choose dock only, floating ball only, or auto switch on scroll"))
+    SettingsCard {
+        ChipRow {
+            McChip(t("智能收纳", "Smart"), active = s.dockMode == "smart", compact = true) {
+                s.dockMode = "smart"; s.dockCollapsed = false; s.saveSettings()
+            }
+            McChip(t("仅悬浮球", "Orb only"), active = s.dockMode == "orb", compact = true) {
+                s.dockMode = "orb"; s.dockCollapsed = false; s.saveSettings()
+            }
+            McChip(t("仅底栏", "Dock only"), active = s.dockMode == "dock", compact = true) {
+                s.dockMode = "dock"; s.dockCollapsed = false; s.saveSettings()
+            }
+        }
+        Text(
+            when (s.dockMode) {
+                "orb" -> t("仅显示悬浮球，点击悬浮球在右上方展开板块菜单", "Only the floating ball is shown; tap it to fan out sections above-right")
+                "dock" -> t("始终显示底部完整导航栏，滚动时不会隐藏", "The full dock stays visible and never hides while scrolling")
+                else -> t("上下滑动时底栏收起为悬浮球，点击悬浮球恢复底栏", "Scroll to hide the dock into a floating ball; tap the ball to restore the dock")
+            },
+            fontSize = 10.sp, color = colorOf(p.muted),
+        )
+    }
     SectionTitle(t("底栏顺序", "Dock order"), t("主页固定首位不可移除，其余顺序即底栏顺序", "Home stays pinned first; the rest keep this order"))
     SettingsCard {
         val list = s.dockList()

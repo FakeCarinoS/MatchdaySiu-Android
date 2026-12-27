@@ -1,10 +1,12 @@
 package com.fctools.matchdaysiu.ui
 
+import android.content.Intent
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -151,6 +153,11 @@ fun FixturesPage() {
     var detailOpen by remember { mutableStateOf(false) }
     var detailMatch by remember { mutableStateOf<McMatch?>(null) }
     var query by remember { mutableStateOf("") }
+    var queryDebounced by remember { mutableStateOf("") }
+    LaunchedEffect(query) {
+        kotlinx.coroutines.delay(180)
+        queryDebounced = query
+    }
     var filterOpen by remember { mutableStateOf(false) }
     var swipeKey by remember { mutableStateOf("") }
     var swipeX by remember { mutableFloatStateOf(0f) }
@@ -225,11 +232,11 @@ fun FixturesPage() {
 
     // ---- filtering ----
     val filtered = remember(
-        comp, status, focus, monthPicked, confirmedOnly, pickedDate, query,
+        comp, status, focus, monthPicked, confirmedOnly, pickedDate, queryDebounced,
         s.homeId, s.matches().size, s.liveAt, s.monthsVersion,
     ) {
         val all = s.matches()
-        val q = query.trim().lowercase(Locale.ROOT)
+        val q = queryDebounced.trim().lowercase(Locale.ROOT)
         all.filter { m ->
             if (q.isNotEmpty()) {
                 val home = "${m.home?.name ?: ""} ${m.home?.name_en ?: ""}".lowercase(Locale.ROOT)
@@ -1524,6 +1531,10 @@ private fun kindColor(e: McEvent, accent: String, muted: String): String {
 private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
+    val context = LocalContext.current
+    var streamDialogOpen by remember { mutableStateOf(false) }
+    val streamLink = s.streamOf(m.id ?: "")
+    if (streamDialogOpen) StreamLinkDialog(match = m, onDismiss = { streamDialogOpen = false })
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val events = s.timelineOf(m)
     ModalBottomSheet(
@@ -1584,6 +1595,75 @@ private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
                 )
                 if (m.home?.id == s.homeId || m.away?.id == s.homeId) {
                     Text(t("我的主队", "My club"), fontSize = 9.sp, color = colorOf(p.accent))
+                }
+                Text(
+                    t("分享", "Share"),
+                    fontSize = 9.sp, color = colorOf(p.accent),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colorOf(p.accentSoft))
+                        .clickable {
+                            val score = if (m.is_past ?: false) (m.score_text ?: "-") else "VS"
+                            val sb = StringBuilder()
+                            sb.append("${teamName(m.home)} $score ${teamName(m.away)}")
+                            val whenText = "${m.date_cst ?: ""} ${m.time_cst ?: ""}".trim()
+                            if (whenText.isNotEmpty()) sb.append(" · ").append(whenText)
+                            val mid = m.id ?: ""
+                            if (mid.isNotEmpty()) sb.append("\nmatchdaysiu://match/").append(mid)
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, sb.toString())
+                            }
+                            context.startActivity(Intent.createChooser(send, t("分享比赛", "Share match")))
+                        }
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                )
+            }
+            // Live stream action (prominent): watch the saved link or import one
+            if (streamLink != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colorOf(p.accent))
+                            .clickable { s.playStream(streamLink.url, streamLink.title) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text("▶", fontSize = 12.sp, color = Color.White)
+                        Spacer(Modifier.width(6.dp))
+                        Text(t("观看直播", "Watch live"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    Text(
+                        t("编辑", "Edit"),
+                        fontSize = 11.sp, color = colorOf(p.accent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colorOf(p.accentSoft))
+                            .clickable { streamDialogOpen = true }
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                    )
+                }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colorOf(p.accentSoft))
+                        .border(1.dp, colorOf(p.accent), RoundedCornerShape(12.dp))
+                        .clickable { streamDialogOpen = true }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text("📺", fontSize = 13.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        t("导入直播链接 · 粘贴观看地址", "Import live stream link · paste a URL"),
+                        fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.accent),
+                    )
                 }
             }
             Text(t("比赛事件", "Match events"), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.inkSoft), modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp))

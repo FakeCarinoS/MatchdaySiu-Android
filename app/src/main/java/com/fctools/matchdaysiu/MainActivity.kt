@@ -1,5 +1,6 @@
 package com.fctools.matchdaysiu
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -53,6 +54,7 @@ import com.fctools.matchdaysiu.common.colorOf
 import com.fctools.matchdaysiu.common.t
 import com.fctools.matchdaysiu.model.AppStore
 import com.fctools.matchdaysiu.service.Live
+import com.fctools.matchdaysiu.service.LiveWatch
 import com.fctools.matchdaysiu.service.ReminderService
 import com.fctools.matchdaysiu.ui.MatchdayRoot
 import com.fctools.matchdaysiu.ui.clickableNoIndication
@@ -71,7 +73,59 @@ class MainActivity : ComponentActivity() {
         setContent {
             MatchdayHost()
         }
+        handleDeepLink(intent)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) LiveWatch.stop(this)
+        super.onDestroy()
+    }
+
+    /** `matchdaysiu://match/<id>` -> open that match's detail sheet (mirrors harmony EntryAbility). */
+    private fun handleDeepLink(intent: Intent?) {
+        if (intent == null) return
+        val s = AppStore.get()
+        // Share a live-stream page from a browser: ACTION_SEND text -> pending import sheet.
+        if (intent.action == Intent.ACTION_SEND) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: ""
+            val url = extractHttpUrl(text)
+            if (url.isEmpty()) return
+            s.pendingStreamUrl = url
+            s.pendingStreamTitle = intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: ""
+            return
+        }
+        val data = intent.data ?: return
+        when (data.host) {
+            "match" -> {
+                val id = data.lastPathSegment ?: return
+                if (id.isEmpty()) return
+                s.pendingMatchId = id
+                s.module = "fixtures"
+            }
+            "tab" -> {
+                val target = data.lastPathSegment ?: return
+                if (com.fctools.matchdaysiu.model.MODULES.contains(target)) s.module = target
+            }
+            "stream" -> {
+                val url = data.getQueryParameter("url") ?: return
+                if (url.startsWith("http")) {
+                    s.pendingStreamUrl = url
+                    s.pendingStreamTitle = ""
+                }
+            }
+        }
+    }
+}
+
+/** Pull the first http(s) URL out of shared text (browsers often add a title around it). */
+private fun extractHttpUrl(text: String): String {
+    val m = Regex("https?://[^\\s]+").find(text) ?: return ""
+    return m.value.trimEnd('.', ',', ')', ']', '，', '。', '；', ';')
 }
 
 /** Layout breakpoints mirroring harmony `common/Responsive.ets`. */
@@ -154,6 +208,16 @@ private fun MatchdayHost() {
             } catch (_: Exception) {
             }
         }
+    }
+
+    // Keep the home-screen widget in sync (data load, live refresh, club switch).
+    LaunchedEffect(s.ready, s.dataVersion, s.homeId, s.lang, s.liveAtMs) {
+        com.fctools.matchdaysiu.widget.NextMatchWidget.pushAll(context)
+    }
+
+    // Ongoing live-score notification while a home match is in progress (harmony Live View counterpart).
+    LaunchedEffect(s.ready, s.liveAtMs, s.dataVersion, s.homeId, s.notifyLiveView, s.lang) {
+        if (s.ready) LiveWatch.sync(context, s)
     }
 
     // Font scale from settings (0.9 .. 1.2) via LocalDensity.fontScale.

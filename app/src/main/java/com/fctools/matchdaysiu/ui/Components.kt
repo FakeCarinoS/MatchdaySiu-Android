@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,9 +77,14 @@ import com.fctools.matchdaysiu.common.colorOf
 import com.fctools.matchdaysiu.common.compLabel
 import com.fctools.matchdaysiu.common.t
 import com.fctools.matchdaysiu.common.withAlpha
+import com.fctools.matchdaysiu.data.McPlayer
 import com.fctools.matchdaysiu.model.AppStore
 import com.fctools.matchdaysiu.service.IcsExport
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -444,12 +450,14 @@ fun rememberIcsExport(): IcsExportUi {
     val includePast = remember { mutableStateOf(false) }
     val showDialog = remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
-        val result = if (uri == null) {
-            "cancel"
+        if (uri == null) {
+            showToast(context, IcsExport.resultMessage("cancel"))
         } else {
-            IcsExport.writeToUri(context, s, uri, includePast.value)
+            CoroutineScope(Dispatchers.Main.immediate).launch {
+                val result = withContext(Dispatchers.IO) { IcsExport.writeToUri(context, s, uri, includePast.value) }
+                showToast(context, IcsExport.resultMessage(result))
+            }
         }
-        showToast(context, IcsExport.resultMessage(result))
     }
     return remember {
         IcsExportUi(
@@ -487,4 +495,61 @@ fun IcsExportDialogHost(ui: IcsExportUi) {
             onDismiss = { ui.dismiss() },
         )
     }
+}
+
+/**
+ * Custom display-name editor for one player. Mirrors harmony `view/PlayerRenamePanel.ets`:
+ * prefills the currently displayed name, saves a local override, offers restore-to-default.
+ */
+@Composable
+fun PlayerRenameDialog(player: McPlayer, onDismiss: () -> Unit) {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    val id = player.id ?: ""
+    val fallback = player.name ?: ""
+    val current = s.customNameFor(id, fallback)
+    var draft by remember(id) { mutableStateOf(s.playerName(id, fallback)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("自定义叫法", "Custom display name"), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "${t("原英文名", "English name")} · $fallback",
+                    fontSize = 11.sp, color = colorOf(p.muted),
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(24) },
+                    placeholder = { Text(t("输入显示名称", "Enter display name")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    t(
+                        "仅保存在本机，中英文界面都会使用该叫法；留空保存会恢复默认名称。",
+                        "Saved locally and used in both Chinese and English UI; save empty to restore the default name.",
+                    ),
+                    fontSize = 10.sp, color = colorOf(p.muted),
+                )
+                if (current.isNotEmpty()) {
+                    Text(
+                        t("恢复默认叫法", "Use default name"),
+                        fontSize = 11.sp, color = colorOf(p.accent),
+                        modifier = Modifier.clickable {
+                            s.clearCustomPlayerName(id, fallback)
+                            onDismiss()
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                s.setCustomPlayerName(id, fallback, draft)
+                onDismiss()
+            }) { Text(t("保存", "Save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("取消", "Cancel")) } },
+    )
 }

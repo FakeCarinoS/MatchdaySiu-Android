@@ -146,7 +146,8 @@ fun SquadPage() {
         return (sq.common_starters ?: emptyList()).firstOrNull { (it.id ?: "") == id } ?: EMPTY_PLAYER
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val wide = maxWidth >= 720.dp
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -156,6 +157,7 @@ fun SquadPage() {
                     top = (s.contentTop + 12).dp, bottom = (s.contentBottom + 12).dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ClubHero()
 
@@ -185,40 +187,72 @@ fun SquadPage() {
                 )
             }
 
-            // Pitch
-            PitchView(
-                players = players,
-                active = active,
-                activeOnPitch = active != null && !benchActive,
-                    season = ::seasonOf,
-                onChip = { togglePin(it, false) },
-                onClear = { clearPopover() },
-            )
-
-            Text(
-                t(
-                    "点按球员圆圈：年龄 · 惯用脚 · 本季该位置分钟 · 出场/进球/助攻",
-                    "Tap a circle: age · foot · role minutes · apps/goals/assists",
-                ),
-                fontSize = 10.sp, color = colorOf(p.inkSoft), textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colorOf(withAlpha("#04170F", 0.34)))
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-            )
-
-            if (tab == "last" && subs.isNotEmpty()) {
-                BenchSection(
-                    subs = subs,
+            // Pitch + hint (+ bench on "last match"): stacked on phones, side-by-side on wide screens.
+            if (wide) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                        PitchView(
+                            players = players,
+                            active = active,
+                            activeOnPitch = active != null && !benchActive,
+                            season = ::seasonOf,
+                            onChip = { togglePin(it, false) },
+                            onClear = { clearPopover() },
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SquadHint()
+                        if (tab == "last" && subs.isNotEmpty()) {
+                            BenchSection(
+                                subs = subs,
+                                active = active,
+                                activeIndex = if (benchActive) benchIndex else -1,
+                                season = ::seasonOf,
+                                onChip = { togglePin(it, true) },
+                            )
+                        }
+                    }
+                }
+            } else {
+                PitchView(
+                    players = players,
                     active = active,
-                    activeIndex = if (benchActive) benchIndex else -1,
-                season = ::seasonOf,
-                    onChip = { togglePin(it, true) },
+                    activeOnPitch = active != null && !benchActive,
+                    season = ::seasonOf,
+                    onChip = { togglePin(it, false) },
+                    onClear = { clearPopover() },
                 )
+                SquadHint()
+                if (tab == "last" && subs.isNotEmpty()) {
+                    BenchSection(
+                        subs = subs,
+                        active = active,
+                        activeIndex = if (benchActive) benchIndex else -1,
+                        season = ::seasonOf,
+                        onChip = { togglePin(it, true) },
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+@Composable
+private fun SquadHint() {
+    val p = AppStore.get().themePalette()
+    Text(
+        t(
+            "点按球员圆圈：年龄 · 惯用脚 · 本季该位置分钟 · 出场/进球/助攻",
+            "Tap a circle: age · foot · role minutes · apps/goals/assists",
+        ),
+        fontSize = 10.sp, color = colorOf(p.inkSoft), textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(colorOf(withAlpha("#04170F", 0.34)))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -394,15 +428,15 @@ private fun PlayerChip(player: McPlayer, modifier: Modifier = Modifier, onTap: (
             }
             Text(
                 player.jersey ?: "",
-                fontSize = 10.sp,
+                fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 1,
                 modifier = Modifier
-                    .offset(x = 3.dp, y = 3.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .offset(x = 1.dp, y = 1.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(colorOf(withAlpha("#000000", 0.7)))
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                    .padding(horizontal = 3.dp, vertical = 0.dp),
             )
         }
         Text(
@@ -583,13 +617,13 @@ private fun BenchChip(player: McPlayer, modifier: Modifier = Modifier, onTap: ()
             if (player.came_on ?: false) {
                 Box(
                     Modifier
-                        .offset(x = 3.dp, y = 2.dp)
-                        .size(14.dp)
+                        .offset(x = 1.dp, y = 1.dp)
+                        .size(11.dp)
                         .clip(CircleShape)
                         .background(colorOf("#1C674D")),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("↑", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+                    Text("↑", fontSize = 7.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -638,6 +672,8 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
     val yellow = card?.yellow ?: 0
     val red = card?.red ?: 0
     val id = player.id ?: ""
+    var nameOpen by remember { mutableStateOf(false) }
+    if (nameOpen) PlayerRenameDialog(player = player, onDismiss = { nameOpen = false })
 
     Column(
         modifier = Modifier
@@ -659,11 +695,23 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
                     "${positionLabel()} · ${footLabel()}",
                     fontSize = 8.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    s.playerName(id, player.name ?: ""),
-                    fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        s.playerName(id, player.name ?: ""),
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        t("改叫法", "Rename"),
+                        fontSize = 9.sp, color = colorOf(p.accent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colorOf(p.accentSoft))
+                            .clickable { nameOpen = true }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    )
+                }
             }
             Text(
                 "#${player.jersey ?: "—"}",
