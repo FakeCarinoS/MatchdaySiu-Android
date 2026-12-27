@@ -16,9 +16,23 @@ android {
         versionName = "0.1.4"
     }
 
+    signingConfigs {
+        create("release") {
+            // Standard Android debug keystore (copied into the repo so the release APK can be
+            // signed from any checkout; not a private production key).
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Side-load release: sign with the debug keystore so the APK is installable on any device.
+            // (Not for Play Store distribution; replace with a private release keystore for that.)
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -33,6 +47,12 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    lint {
+        // Release is built offline; the lint-gradle artifact is not in the offline cache.
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     packaging {
