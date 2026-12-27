@@ -11,6 +11,12 @@ Native **Kotlin + Jetpack Compose** Android port of MatchdaySiu, maintained as a
 
 > Feature parity with the HarmonyOS app's main screens and capabilities: Home, Fixtures calendar, Standings, Squad, Team data, Club, News, Me and Settings, including live refresh, local cache, system calendar reminders, `.ics` export and Chinese/English UI.
 
+## Sister project · HarmonyOS version
+
+**[MatchdaySiu for HarmonyOS](https://github.com/FakeCarinoS/MatchdaySiu)** is the native **ArkTS + ArkUI** app for HarmonyOS 26 (API 26); this Android project is its independent port.
+
+Both apps share the same bundled 2026/27 season dataset (1,896 matches across the top five leagues + Champions League, 96 clubs) and track the same feature set: full fixtures and standings, squad and player profiles, team data, club info, team news, bilingual UI, live refresh with local cache, `.ics` export and more. The HarmonyOS version also ships a home-screen service card, Live View and system-integrated reminders.
+
 ## Implemented
 
 - **Data layer**: reads the same bundled 2026/27 season JSON snapshot as the HarmonyOS app (1,896 matches across the top five leagues + Champions League, standings, crests and league logos), fully offline; refreshes incrementally from ESPN / mirror sources when online and caches locally

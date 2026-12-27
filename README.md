@@ -11,6 +11,12 @@ MatchdaySiu 的 Android 版本，使用 **Kotlin + Jetpack Compose** 原生实�
 
 > 当前已对齐 HarmonyOS 版全部主要页面与能力：主页、赛程日历、排名、阵容、主队数据、主队信息、动态、我的与设置中心，含联网刷新、本地缓存、系统日历提醒、`.ics` 导出与中英双语。
 
+## 姊妹项目 · HarmonyOS 版
+
+**[MatchdaySiu（HarmonyOS 版）](https://github.com/FakeCarinoS/MatchdaySiu)** —— 使用 **ArkTS + ArkUI** 原生开发的 HarmonyOS 26（API 26）版本，本项目是其独立 Android 移植工程。
+
+两端共享同一份 2026/27 赛季数据快照（五大联赛 + 欧冠 1896 场、96 支主队），功能互相对齐：全量赛程与积分榜、主队阵容与球员资料、主队数据、俱乐部信息、主队动态、中英双语、联网刷新与本地缓存、`.ics` 导出等；HarmonyOS 端另提供桌面服务卡片、实况窗（Live View）与系统级提醒。
+
 ## 已实现
 
 - **数据层**：直接读取与 HarmonyOS 版相同的内嵌 2026/27 赛季 JSON 快照（1896 场五大联赛 + 欧冠、积分榜、队徽与联赛标志），完全离线可用；联网时通过 ESPN / 镜像源增量刷新并写入本地缓存
