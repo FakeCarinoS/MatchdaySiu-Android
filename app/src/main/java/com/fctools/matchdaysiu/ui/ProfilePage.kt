@@ -300,6 +300,10 @@ fun ProfilePage() {
                 },
             )
 
+            if (s.favPlayers.isNotEmpty() || s.favCoaches.isNotEmpty()) {
+                ProfileExploreFollowSection()
+            }
+
             ProfileFavSection(
                 favTab = favTab,
                 onFavTab = { favTab = it },
@@ -461,6 +465,56 @@ private fun ProfileCard(
                 Text(t("主队", "Club"), fontSize = 11.sp, color = colorOf(p.inkSoft))
             }
         }
+    }
+}
+
+@Composable
+private fun ProfileExploreFollowSection() {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .cardSurface(s, 18.dp)
+            .clickable {
+                s.exploreTab = "follow"
+                s.module = "explore"
+            }
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                t("探索关注", "Explore follows"),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = colorOf(p.ink),
+                modifier = Modifier.weight(1f),
+            )
+            Text(t("查看", "View"), fontSize = 11.sp, color = colorOf(p.accent))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileFollowCount("${s.favPlayers.size}", t("球员", "Players"), Modifier.weight(1f))
+            ProfileFollowCount("${s.favCoaches.size}", t("教练", "Coaches"), Modifier.weight(1f))
+            ProfileFollowCount("${s.followList().size}", t("俱乐部", "Clubs"), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ProfileFollowCount(value: String, label: String, modifier: Modifier = Modifier) {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(colorOf(s.surfaceSoft()))
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
+        Text(label, fontSize = 11.sp, color = colorOf(p.muted))
     }
 }
 

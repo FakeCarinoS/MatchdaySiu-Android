@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.fctools.matchdaysiu.ui
 
 import android.content.Context
@@ -6,7 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,29 +27,38 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -97,6 +110,7 @@ private data class ExploreResults(
     val coaches: List<McExploreCoach>,
     val clubs: List<McExploreClub>,
 )
+private data class ExploreSearchOutcome(val results: ExploreResults, val fuzzy: Boolean)
 
 private fun exTabLabel(key: String): String = when (key) {
     EX_PLAYER -> t("球员", "Players")
@@ -497,36 +511,57 @@ private fun ExplorePlayerAvatar(item: McExplorePlayer, size: Dp) {
 private fun ExplorePlayerRow(item: McExplorePlayer, query: String, onClick: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
-    Row(
-        Modifier.fillMaxWidth().exCard(s).clickable(onClick = onClick).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        ExplorePlayerAvatar(item, 42.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
-                if (s.isFavPlayer(item.id)) {
-                    Icon(Icons.Filled.Star, contentDescription = t("已关注", "Following"), tint = colorOf(p.accent), modifier = Modifier.size(13.dp))
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().exCard(s)
+                .combinedClickable(onClick = onClick, onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuOpen = true
+                })
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ExplorePlayerAvatar(item, 42.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
+                    if (s.isFavPlayer(item.id)) {
+                        Icon(Icons.Filled.Star, contentDescription = t("已关注", "Following"), tint = colorOf(p.accent), modifier = Modifier.size(13.dp))
+                    }
+                }
+                if (item.subName.isNotEmpty()) {
+                    Text(item.subName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val line = buildString {
+                    append(item.clubName)
+                    if (item.position.isNotEmpty()) append(" · ${posLabel(item.position)}")
+                }
+                Text(line, fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (item.value > 0) money(item.value) else "—", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+                if (item.hasSeason) {
+                    Text("${item.goals} ${t("球", "G")} · ${item.assists} ${t("助", "A")}", fontSize = 11.sp, color = colorOf(p.muted))
+                } else {
+                    Text(t("暂无明细", "No stats"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
             }
-            if (item.subName.isNotEmpty()) {
-                Text(item.subName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            val line = buildString {
-                append(item.clubName)
-                if (item.position.isNotEmpty()) append(" · ${posLabel(item.position)}")
-            }
-            Text(line, fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (item.value > 0) money(item.value) else "—", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
-            if (item.hasSeason) {
-                Text("${item.goals} ${t("球", "G")} · ${item.assists} ${t("助", "A")}", fontSize = 11.sp, color = colorOf(p.muted))
-            } else {
-                Text(t("暂无明细", "No stats"), fontSize = 11.sp, color = colorOf(p.muted))
+        val actions = ArrayList<Pair<String, () -> Unit>>()
+        actions.add(
+            (if (s.isFavPlayer(item.id)) t("取消关注", "Unfollow") else t("关注", "Follow")) to {
+                s.toggleFavPlayer(item.id)
             }
-        }
+        )
+        actions.add(t("复制名字", "Copy name") to { copyToClipboard(context, item.name) })
+        actions.add(t("分享", "Share") to {
+            exShareText(context, "${t("球员", "Player")} · ${item.name}\n${item.clubName}\nmatchdaysiu://player?id=${item.id}\nMatchdaySiu")
+        })
+        ExploreRowMenu(menuOpen, { menuOpen = false }, actions)
     }
 }
 
@@ -534,35 +569,56 @@ private fun ExplorePlayerRow(item: McExplorePlayer, query: String, onClick: () -
 private fun ExploreCoachRow(item: McExploreCoach, query: String, onClick: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
-    Row(
-        Modifier.fillMaxWidth().exCard(s).clickable(onClick = onClick).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(colorOf(p.accentSoft)),
-            contentAlignment = Alignment.Center,
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().exCard(s)
+                .combinedClickable(onClick = onClick, onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuOpen = true
+                })
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(exInitials(item.name), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
-                if (s.isFavCoach(item.id)) {
-                    Icon(Icons.Filled.Star, contentDescription = t("已关注", "Following"), tint = colorOf(p.accent), modifier = Modifier.size(13.dp))
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(colorOf(p.accentSoft)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(exInitials(item.name), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
+                    if (s.isFavCoach(item.id)) {
+                        Icon(Icons.Filled.Star, contentDescription = t("已关注", "Following"), tint = colorOf(p.accent), modifier = Modifier.size(13.dp))
+                    }
                 }
+                if (item.subName.isNotEmpty()) {
+                    Text(item.subName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    "${item.clubName}${if (item.since.isNotEmpty()) " · ${t("自", "since")} ${item.since}" else if (item.league.isNotEmpty()) " · ${compLabel(item.league)}" else ""}",
+                    fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
-            if (item.subName.isNotEmpty()) {
-                Text(item.subName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (item.clubValue > 0) {
+                Text(money(item.clubValue), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
             }
-            Text(
-                "${item.clubName}${if (item.since.isNotEmpty()) " · ${t("自", "since")} ${item.since}" else if (item.league.isNotEmpty()) " · ${compLabel(item.league)}" else ""}",
-                fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
         }
-        if (item.clubValue > 0) {
-            Text(money(item.clubValue), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
-        }
+        val actions = ArrayList<Pair<String, () -> Unit>>()
+        actions.add(
+            (if (s.isFavCoach(item.id)) t("取消关注", "Unfollow") else t("关注", "Follow")) to {
+                s.toggleFavCoach(item.id)
+            }
+        )
+        actions.add(t("复制名字", "Copy name") to { copyToClipboard(context, item.name) })
+        actions.add(t("分享", "Share") to {
+            exShareText(context, "${t("教练", "Coach")} · ${item.name}\n${item.clubName}\nmatchdaysiu://coach?id=${item.id}\nMatchdaySiu")
+        })
+        ExploreRowMenu(menuOpen, { menuOpen = false }, actions)
     }
 }
 
@@ -570,28 +626,66 @@ private fun ExploreCoachRow(item: McExploreCoach, query: String, onClick: () -> 
 private fun ExploreClubRow(item: McExploreClub, query: String, onClick: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
-    Row(
-        Modifier.fillMaxWidth().exCard(s).clickable(onClick = onClick).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Logo(item.id, 40.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink))
-            val sub = when {
-                item.officialName.isNotEmpty() && item.officialName != item.name -> item.officialName
-                item.rawName.isNotEmpty() && item.rawName != item.name -> item.rawName
-                else -> ""
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().exCard(s)
+                .combinedClickable(onClick = onClick, onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuOpen = true
+                })
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Logo(item.id, 40.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink))
+                val sub = when {
+                    item.officialName.isNotEmpty() && item.officialName != item.name -> item.officialName
+                    item.rawName.isNotEmpty() && item.rawName != item.name -> item.rawName
+                    else -> ""
+                }
+                if (sub.isNotEmpty()) {
+                    Text(sub, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val line = buildString {
+                    if (item.league.isNotEmpty()) append(compLabel(item.league))
+                    if (item.city.isNotEmpty()) append(" · ${item.city}")
+                    if (item.marketValue > 0) append(" · ${money(item.marketValue)}")
+                }
+                Text(line, fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (sub.isNotEmpty()) {
-                Text(sub, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            val line = buildString {
-                if (item.league.isNotEmpty()) append(compLabel(item.league))
-                if (item.city.isNotEmpty()) append(" · ${item.city}")
-                if (item.marketValue > 0) append(" · ${money(item.marketValue)}")
-            }
-            Text(line, fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val actions = ArrayList<Pair<String, () -> Unit>>()
+        if (item.id != s.homeId) {
+            actions.add(
+                (if (s.clubFollowed(item.id)) t("取消关注", "Unfollow") else t("关注", "Follow")) to {
+                    s.toggleClubFollow(item.id)
+                }
+            )
+        }
+        actions.add(t("复制名字", "Copy name") to { copyToClipboard(context, item.name) })
+        actions.add(t("分享", "Share") to {
+            exShareText(context, "${t("俱乐部", "Club")} · ${item.name}\nmatchdaysiu://club?id=${item.id}\nMatchdaySiu")
+        })
+        ExploreRowMenu(menuOpen, { menuOpen = false }, actions)
+    }
+}
+
+@Composable
+private fun ExploreRowMenu(expanded: Boolean, onDismiss: () -> Unit, actions: List<Pair<String, () -> Unit>>) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        for (entry in actions) {
+            DropdownMenuItem(
+                text = { Text(entry.first, fontSize = 13.sp) },
+                onClick = {
+                    entry.second()
+                    onDismiss()
+                },
+            )
         }
     }
 }
@@ -622,14 +716,34 @@ fun ExplorePage() {
         m
     }
 
-    var tab by remember { mutableStateOf(EX_ALL) }
-    var query by remember { mutableStateOf("") }
-    var appliedQuery by remember { mutableStateOf("") }
-    var posFilter by remember { mutableStateOf("") }
-    var subPosFilter by remember { mutableStateOf("") }
-    var leagueFilter by remember { mutableStateOf("") }
-    var playerSort by remember { mutableStateOf("value") }
-    var visibleCount by remember { mutableStateOf(30) }
+    var tab by remember { mutableStateOf(s.exploreTab.ifEmpty { EX_ALL }) }
+    var query by remember { mutableStateOf(s.exploreQuery) }
+    var appliedQuery by remember { mutableStateOf(s.exploreAppliedQuery) }
+    var posFilter by remember { mutableStateOf(s.explorePosFilter) }
+    var subPosFilter by remember { mutableStateOf(s.exploreSubPosFilter) }
+    var leagueFilter by remember { mutableStateOf(s.exploreLeagueFilter) }
+    var playerSort by remember { mutableStateOf(s.explorePlayerSort.ifEmpty { "value" }) }
+    var visibleCount by remember { mutableStateOf(s.exploreVisibleCount.coerceAtLeast(30)) }
+
+    // Keep the Explore list state while switching modules.
+    SideEffect {
+        s.exploreTab = tab
+        s.exploreQuery = query
+        s.exploreAppliedQuery = appliedQuery
+        s.explorePosFilter = posFilter
+        s.exploreSubPosFilter = subPosFilter
+        s.exploreLeagueFilter = leagueFilter
+        s.explorePlayerSort = playerSort
+        s.exploreVisibleCount = visibleCount
+    }
+    val listState = remember { LazyListState(s.exploreScrollIndex, s.exploreScrollOffset) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                s.exploreScrollIndex = index
+                s.exploreScrollOffset = offset
+            }
+    }
 
     var detailKind by remember { mutableStateOf("") }
     var detailId by remember { mutableStateOf("") }
@@ -646,16 +760,19 @@ fun ExplorePage() {
         }
     }
 
-    val results: ExploreResults = remember(
+    val outcome: ExploreSearchOutcome = remember(
         players, coaches, clubs, hay, appliedQuery, posFilter, subPosFilter, leagueFilter, playerSort,
     ) {
         val strict = exFilter(players, coaches, clubs, hay, appliedQuery, posFilter, subPosFilter, leagueFilter, playerSort, false)
         if (appliedQuery.trim().isNotEmpty() && exResultsEmpty(strict)) {
-            exFilter(players, coaches, clubs, hay, appliedQuery, posFilter, subPosFilter, leagueFilter, playerSort, true)
+            val fuzzy = exFilter(players, coaches, clubs, hay, appliedQuery, posFilter, subPosFilter, leagueFilter, playerSort, true)
+            ExploreSearchOutcome(fuzzy, !exResultsEmpty(fuzzy))
         } else {
-            strict
+            ExploreSearchOutcome(strict, false)
         }
     }
+    val results: ExploreResults = outcome.results
+    val fuzzyActive = outcome.fuzzy
 
     fun hasEntity(kind: String, id: String): Boolean = when (kind) {
         EX_PLAYER -> playerMap.containsKey(id)
@@ -683,6 +800,7 @@ fun ExplorePage() {
         detailId = id
         compareOpen = false
         s.pushRecent(kind, id)
+        if (appliedQuery.trim().isNotEmpty()) s.addSearchHistory(appliedQuery.trim())
     }
 
     fun detailBack() {
@@ -764,8 +882,15 @@ fun ExplorePage() {
 
     val totalLine = "${t("收录", "Indexed")} ${clubs.size} ${t("家俱乐部", "clubs")} · " +
         "${players.size} ${t("名球员", "players")} · ${coaches.size} ${t("位教练", "coaches")}"
+    val hotQueries = remember(players, coaches, clubs, s.lang) {
+        val out = ArrayList<String>()
+        for (p in players.take(3)) out.add(s.playerShort(p.id, p.rawName))
+        for (c in clubs.take(2)) out.add(c.name)
+        for (c in coaches.take(1)) out.add(c.name)
+        out.filter { it.isNotBlank() }.distinct().take(6)
+    }
 
-    ScreenLazyColumn(spacing = 10.dp) {
+    ScreenLazyColumn(state = listState, spacing = 10.dp) {
         item(key = "ex-title") {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(t("探索", "Explore"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
@@ -778,6 +903,12 @@ fun ExplorePage() {
                 onValueChange = { query = it; visibleCount = 30 },
                 placeholder = { Text(t("搜球员/教练/俱乐部，支持昵称与模糊拼写", "Search players, coaches, clubs — nicknames & fuzzy"), fontSize = 12.sp) },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    appliedQuery = query
+                    visibleCount = 30
+                    if (query.trim().isNotEmpty()) s.addSearchHistory(query.trim())
+                }),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -787,6 +918,21 @@ fun ExplorePage() {
                 actives = EX_TABS.map { it == tab },
                 onPick = { switchTab(EX_TABS[it]) },
             )
+        }
+        if (query.isEmpty() && tab != EX_FOLLOW) {
+            item(key = "ex-search-hints") {
+                ExploreSearchHints(
+                    history = s.searchHistory,
+                    hot = hotQueries,
+                    onPick = { term ->
+                        query = term
+                        appliedQuery = term
+                        visibleCount = 30
+                        s.addSearchHistory(term)
+                    },
+                    onClearHistory = { s.clearSearchHistory() },
+                )
+            }
         }
 
         if (tab == EX_PLAYER) {
@@ -827,6 +973,16 @@ fun ExplorePage() {
                     labels = EX_LEAGUES.map { if (it.isEmpty()) t("全部联赛", "All leagues") else compLabel(it) },
                     actives = EX_LEAGUES.map { it == leagueFilter },
                     onPick = { leagueFilter = EX_LEAGUES[it]; visibleCount = 30 },
+                )
+            }
+        }
+        if (fuzzyActive && tab != EX_FOLLOW) {
+            item(key = "ex-fuzzy-hint") {
+                Text(
+                    t("已按模糊匹配显示", "Showing fuzzy matches"),
+                    fontSize = 11.sp,
+                    color = colorOf(p.accent),
+                    modifier = Modifier.padding(horizontal = 2.dp),
                 )
             }
         }
@@ -1075,6 +1231,49 @@ private fun ExploreEmpty(tab: String, onBrowsePlayers: () -> Unit, onBrowseClubs
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(McTokens.Space8)) {
             ExploreActionButton(t("浏览全部球员", "Browse players"), false, Modifier.weight(1f), onBrowsePlayers)
             ExploreActionButton(t("浏览俱乐部", "Browse clubs"), false, Modifier.weight(1f), onBrowseClubs)
+        }
+    }
+}
+
+@Composable
+private fun ExploreSearchHints(
+    history: List<String>,
+    hot: List<String>,
+    onPick: (String) -> Unit,
+    onClearHistory: () -> Unit,
+) {
+    if (history.isEmpty() && hot.isEmpty()) return
+    val p = AppStore.get().themePalette()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (history.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("最近搜索", "Recent searches"), fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.weight(1f))
+                Text(
+                    t("清空", "Clear"),
+                    fontSize = 11.sp,
+                    color = colorOf(p.accent),
+                    modifier = Modifier.clickable(onClick = onClearHistory).padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (term in history) {
+                    McChip(label = term, compact = true, onTap = { onPick(term) })
+                }
+            }
+        }
+        if (hot.isNotEmpty()) {
+            Text(t("热门搜索", "Popular"), fontSize = 11.sp, color = colorOf(p.muted))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (term in hot) {
+                    McChip(label = term, compact = true, onTap = { onPick(term) })
+                }
+            }
         }
     }
 }

@@ -80,6 +80,9 @@ fun HomePage() {
 
     ScreenLazyColumn(spacing = 10.dp) {
         item(key = "hero") { ClubHero() }
+        if (s.favPlayers.isNotEmpty() || s.favCoaches.isNotEmpty() || s.followIds.isNotEmpty()) {
+            item(key = "home-follow") { FollowStrip() }
+        }
         item(key = "editHeader") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -146,6 +149,83 @@ fun HomePage() {
             item(key = "library") { LibraryCard() }
         }
         item(key = "bottomSpace") { Spacer(Modifier.height(if (edit) 40.dp else 12.dp)) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FollowStrip() {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    val players = s.explorePlayers()
+    val coaches = s.exploreCoaches()
+    val clubs = s.exploreClubs()
+    val favPlayers = s.favPlayers.mapNotNull { id -> players.firstOrNull { it.id == id } }
+    val favCoaches = s.favCoaches.mapNotNull { id -> coaches.firstOrNull { it.id == id } }
+    val followClubs = s.followList().mapNotNull { id -> clubs.firstOrNull { it.id == id } }
+    if (favPlayers.isEmpty() && favCoaches.isEmpty() && followClubs.isEmpty()) return
+
+    fun openEntity(kind: String, id: String) {
+        s.pendingExploreKind = kind
+        s.pendingExploreId = id
+        s.module = "explore"
+    }
+
+    Column(
+        Modifier.fillMaxWidth().cardSurface(s).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                t("我的关注", "Following"),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = colorOf(p.ink),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                t("探索", "Explore"),
+                fontSize = 11.sp,
+                color = colorOf(p.accent),
+                modifier = Modifier.clickable {
+                    s.exploreTab = "follow"
+                    s.module = "explore"
+                }.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            var shown = 0
+            for (item in favPlayers) {
+                if (shown >= 9) break
+                McChip(
+                    label = "${t("球员", "Player")} · ${item.name}",
+                    compact = true,
+                    onTap = { openEntity("player", item.id) },
+                )
+                shown++
+            }
+            for (item in favCoaches) {
+                if (shown >= 9) break
+                McChip(
+                    label = "${t("教练", "Coach")} · ${item.name}",
+                    compact = true,
+                    onTap = { openEntity("coach", item.id) },
+                )
+                shown++
+            }
+            for (item in followClubs) {
+                if (shown >= 9) break
+                McChip(
+                    label = "${t("俱乐部", "Club")} · ${item.name}",
+                    compact = true,
+                    onTap = { openEntity("club", item.id) },
+                )
+                shown++
+            }
+        }
     }
 }
 

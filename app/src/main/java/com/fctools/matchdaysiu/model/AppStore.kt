@@ -166,6 +166,18 @@ class AppStore private constructor() {
     var favPlayers by mutableStateOf<List<String>>(emptyList())
     var favCoaches by mutableStateOf<List<String>>(emptyList())
     var recentViews by mutableStateOf<List<String>>(emptyList())
+    var searchHistory by mutableStateOf<List<String>>(emptyList())
+    // Explore UI state survives module switches (not persisted to disk; readings are saveSettings keys).
+    var exploreTab by mutableStateOf("all")
+    var exploreQuery by mutableStateOf("")
+    var exploreAppliedQuery by mutableStateOf("")
+    var explorePosFilter by mutableStateOf("")
+    var exploreSubPosFilter by mutableStateOf("")
+    var exploreLeagueFilter by mutableStateOf("")
+    var explorePlayerSort by mutableStateOf("value")
+    var exploreVisibleCount by mutableStateOf(30)
+    var exploreScrollIndex: Int = 0
+    var exploreScrollOffset: Int = 0
     var liveAt by mutableStateOf("")
     var liveAtMs by mutableStateOf(0L)
     var liveNote by mutableStateOf("")
@@ -1028,6 +1040,24 @@ class AppStore private constructor() {
         pendingExploreId = ""
     }
 
+    fun addSearchHistory(raw: String) {
+        val term = raw.trim()
+        if (term.isEmpty()) return
+        val list = ArrayList<String>()
+        list.add(term)
+        for (item in searchHistory) {
+            if (list.size >= 8) break
+            if (!item.equals(term, ignoreCase = true)) list.add(item)
+        }
+        searchHistory = list
+        saveSettings()
+    }
+
+    fun clearSearchHistory() {
+        searchHistory = emptyList()
+        saveSettings()
+    }
+
     fun explorePlayers(): List<McExplorePlayer> {
         ensureExplore()
         return explorePlayerList
@@ -1355,6 +1385,7 @@ class AppStore private constructor() {
                 favPlayers = splitList(asStr(map["favPlayers"], ""))
                 favCoaches = splitList(asStr(map["favCoaches"], ""))
                 recentViews = splitList(asStr(map["recentViews"], ""))
+                searchHistory = splitList(asStr(map["searchHistory"], "")).take(8)
                 notifyMatch = asBool(map["notifyMatch"], true)
                 notifyScore = asBool(map["notifyScore"], true)
                 notifyNews = asBool(map["notifyNews"], false)
@@ -1422,6 +1453,7 @@ class AppStore private constructor() {
         map["favPlayers"] = favPlayers.joinToString("|")
         map["favCoaches"] = favCoaches.joinToString("|")
         map["recentViews"] = recentViews.joinToString("|")
+        map["searchHistory"] = searchHistory.joinToString("|")
         map["notifyMatch"] = notifyMatch
         map["notifyScore"] = notifyScore
         map["notifyNews"] = notifyNews
@@ -1782,6 +1814,17 @@ class AppStore private constructor() {
         favPlayers = emptyList()
         favCoaches = emptyList()
         recentViews = emptyList()
+        searchHistory = emptyList()
+        exploreTab = "all"
+        exploreQuery = ""
+        exploreAppliedQuery = ""
+        explorePosFilter = ""
+        exploreSubPosFilter = ""
+        exploreLeagueFilter = ""
+        explorePlayerSort = "value"
+        exploreVisibleCount = 30
+        exploreScrollIndex = 0
+        exploreScrollOffset = 0
         nickname = ""
         avatarUri = ""
         avatarPreset = ""
