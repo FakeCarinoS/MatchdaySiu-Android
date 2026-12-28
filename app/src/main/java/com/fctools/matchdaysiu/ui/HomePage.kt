@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -478,17 +479,25 @@ private fun SquadCard() {
                                 size = 26.dp,
                                 borderColor = colorOf(withAlpha("#FFFFFF", 0.85)),
                             )
-                            Text(
-                                pl.jersey ?: "",
-                                fontSize = 6.sp,
-                                color = Color.White,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(colorOf(withAlpha("#000000", 0.6)))
-                                    .padding(horizontal = 2.dp),
-                            )
+                            if (!pl.jersey.isNullOrEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .defaultMinSize(minWidth = 15.dp, minHeight = 13.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(colorOf(withAlpha("#000000", 0.68)))
+                                        .padding(horizontal = 3.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        pl.jersey ?: "",
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

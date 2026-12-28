@@ -365,10 +365,12 @@ fun McChip(
             .background(bg, shape)
             .border(1.dp, borderColor, shape)
             .clickable(onClick = onTap)
+            .height(if (compact) 30.dp else 34.dp)
             .padding(
-                horizontal = if (compact) 10.dp else 12.dp,
-                vertical = if (compact) 8.dp else 9.dp,
+                horizontal = if (compact) 10.dp else 13.dp,
+                vertical = 0.dp,
             ),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,

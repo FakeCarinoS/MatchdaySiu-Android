@@ -416,19 +416,21 @@ private fun ExploreActionButton(
 ) {
     val s = AppStore.get()
     val p = s.themePalette()
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
+            .height(40.dp)
             .clip(shape)
             .background(colorOf(if (active) p.accent else s.surface()))
             .border(1.dp, colorOf(if (active) p.accent else p.line), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
             color = if (active) Color.White else colorOf(p.ink),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -495,23 +497,29 @@ private fun ExplorePlayerRow(item: McExplorePlayer, query: String, onClick: () -
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ExplorePlayerAvatar(item, 40.dp)
+        ExplorePlayerAvatar(item, 42.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
+                if (s.isFavPlayer(item.id)) {
+                    Text("★", fontSize = 11.sp, color = colorOf(p.accent))
+                }
+            }
             if (item.subName.isNotEmpty()) {
                 Text(item.subName, fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val line = buildString {
                 append(item.clubName)
                 if (item.position.isNotEmpty()) append(" · ${posLabel(item.position)}")
-                if (item.hasSeason && item.goals > 0) append(" · ${item.goals}${t("球", "G")} ${item.assists}${t("助", "A")}")
             }
             Text(line, fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(if (item.value > 0) money(item.value) else "—", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
-            if (item.jersey.isNotEmpty()) {
-                Text("#${item.jersey}", fontSize = 9.5.sp, color = colorOf(p.muted))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (item.value > 0) money(item.value) else "—", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+            if (item.hasSeason) {
+                Text("${item.goals} ${t("球", "G")} · ${item.assists} ${t("助", "A")}", fontSize = 9.sp, color = colorOf(p.muted))
+            } else {
+                Text(t("暂无明细", "No stats"), fontSize = 8.5.sp, color = colorOf(p.muted))
             }
         }
     }
@@ -533,12 +541,17 @@ private fun ExploreCoachRow(item: McExploreCoach, query: String, onClick: () -> 
             Text(exInitials(item.name), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
+                if (s.isFavCoach(item.id)) {
+                    Text("★", fontSize = 11.sp, color = colorOf(p.accent))
+                }
+            }
             if (item.subName.isNotEmpty()) {
                 Text(item.subName, fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
-                "${item.clubName}${if (item.league.isNotEmpty()) " · ${compLabel(item.league)}" else ""}",
+                "${item.clubName}${if (item.since.isNotEmpty()) " · ${t("自", "since")} ${item.since}" else if (item.league.isNotEmpty()) " · ${compLabel(item.league)}" else ""}",
                 fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1186,12 +1199,12 @@ private fun ExploreDetailPane(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ExploreActionButton(t("恢复默认", "Reset")) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ExploreActionButton(t("恢复默认", "Reset"), false, Modifier.weight(1f)) {
                                     s.clearCustomPlayerName(value.id, value.rawName)
                                     renameOpen = false
                                 }
-                                ExploreActionButton(t("取消", "Cancel")) { renameOpen = false }
+                                ExploreActionButton(t("取消", "Cancel"), false, Modifier.weight(1f)) { renameOpen = false }
                                 ExploreActionButton(t("保存", "Save"), true, Modifier.weight(1f)) {
                                     if (renameDraft.trim().isNotEmpty()) s.setCustomPlayerName(value.id, value.rawName, renameDraft)
                                     renameOpen = false
@@ -1200,18 +1213,18 @@ private fun ExploreDetailPane(
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ExploreActionButton(if (s.isFavPlayer(value.id)) t("已关注", "Following") else t("关注", "Follow"), s.isFavPlayer(value.id)) {
+                        ExploreActionButton(if (s.isFavPlayer(value.id)) t("已关注", "Following") else t("关注", "Follow"), s.isFavPlayer(value.id), Modifier.weight(1f)) {
                             s.toggleFavPlayer(value.id)
                         }
-                        ExploreActionButton(t("改叫法", "Rename")) {
+                        ExploreActionButton(t("改叫法", "Rename"), false, Modifier.weight(1f)) {
                             renameDraft = s.playerName(value.id, value.rawName)
                             renameOpen = true
                         }
-                        ExploreActionButton(t("对比", "Compare")) { onCompare(value.id) }
-                        ExploreActionButton(t("分享", "Share")) { shareEntity() }
+                        ExploreActionButton(t("对比", "Compare"), false, Modifier.weight(1f)) { onCompare(value.id) }
+                        ExploreActionButton(t("分享", "Share"), false, Modifier.weight(1f)) { shareEntity() }
                     }
                     val transfers = exPlayerTransfers(value, index)
                     if (transfers.isNotEmpty()) {
@@ -1290,11 +1303,11 @@ private fun ExploreDetailPane(
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExploreActionButton(if (s.isFavCoach(value.id)) t("已关注", "Following") else t("关注", "Follow"), s.isFavCoach(value.id)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExploreActionButton(if (s.isFavCoach(value.id)) t("已关注", "Following") else t("关注", "Follow"), s.isFavCoach(value.id), Modifier.weight(1f)) {
                             s.toggleFavCoach(value.id)
                         }
-                        ExploreActionButton(t("分享", "Share")) { shareEntity() }
+                        ExploreActionButton(t("分享", "Share"), false, Modifier.weight(1f)) { shareEntity() }
                     }
                     val top = players.filter { it.clubId == value.clubId }.take(6)
                     if (top.isNotEmpty()) {
@@ -1339,11 +1352,11 @@ private fun ExploreDetailPane(
                         val coachName = if (coachId.isNotEmpty()) coaches.firstOrNull { it.id == coachId }?.name ?: s.coachName(coachId, profile?.coach?.name ?: "") else ""
                         if (coachName.isNotEmpty()) ExploreInfoRow(t("主教练", "Coach"), coachName)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExploreActionButton(if (s.clubFollowed(value.id)) t("已关注", "Following") else t("关注", "Follow"), s.clubFollowed(value.id)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExploreActionButton(if (s.clubFollowed(value.id)) t("已关注", "Following") else t("关注", "Follow"), s.clubFollowed(value.id), Modifier.weight(1f)) {
                             s.toggleClubFollow(value.id)
                         }
-                        ExploreActionButton(t("分享", "Share")) { shareEntity() }
+                        ExploreActionButton(t("分享", "Share"), false, Modifier.weight(1f)) { shareEntity() }
                     }
                     val coachId = profile?.coach?.id ?: ""
                     if (coachId.isNotEmpty()) {
@@ -1666,9 +1679,9 @@ private fun ExploreComparePane(
                     }
                 }
             } else if (other != null) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExploreActionButton(t("换人", "Change")) { pickQuery = ""; pickOpen = true }
-                    ExploreActionButton(t("交换", "Swap")) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExploreActionButton(t("换人", "Change"), false, Modifier.weight(1f)) { pickQuery = ""; pickOpen = true }
+                    ExploreActionButton(t("交换", "Swap"), false, Modifier.weight(1f)) {
                         val a = baseId
                         val b = otherId
                         if (a.isNotEmpty() && b.isNotEmpty()) {
@@ -1676,7 +1689,7 @@ private fun ExploreComparePane(
                             otherId = a
                         }
                     }
-                    ExploreActionButton(t("分享对比", "Share")) { shareCompare() }
+                    ExploreActionButton(t("分享对比", "Share"), false, Modifier.weight(1f)) { shareCompare() }
                 }
                 Column(Modifier.fillMaxWidth().exCard(s).padding(horizontal = 12.dp, vertical = 4.dp)) {
                     CompareStatRow(
@@ -1723,7 +1736,7 @@ private fun ExploreComparePane(
                     CompareStatRow(t("俱乐部", "Club"), base.clubName.ifEmpty { "—" }, other.clubName.ifEmpty { "—" }, false, false)
                 }
             } else {
-                ExploreActionButton(t("选择对比球员", "Pick a player"), true) { pickQuery = ""; pickOpen = true }
+                ExploreActionButton(t("选择对比球员", "Pick a player"), true, Modifier.fillMaxWidth()) { pickQuery = ""; pickOpen = true }
             }
             Spacer(Modifier.height(4.dp))
         }

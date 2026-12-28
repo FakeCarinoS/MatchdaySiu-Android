@@ -315,16 +315,17 @@ private fun ActionButton(label: String, primary: Boolean = false, modifier: Modi
     val p = s.themePalette()
     Box(
         modifier = modifier
-            .height(38.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(colorOf(if (primary) p.accent else p.cardSoft))
+            .border(1.dp, colorOf(if (primary) p.accent else p.line), RoundedCornerShape(12.dp))
             .clickableNoIndication { if (enabled) onTap() },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            fontSize = 12.sp,
-            fontWeight = if (primary) FontWeight.Medium else FontWeight.Normal,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
             color = if (primary) Color.White else colorOf(p.ink),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

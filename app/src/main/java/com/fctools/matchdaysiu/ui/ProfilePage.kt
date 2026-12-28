@@ -472,9 +472,11 @@ private fun SmallAction(label: String, onTap: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .background(colorOf(p.accentSoft))
             .clickableNoIndication(onTap)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .height(32.dp)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 11.sp, color = colorOf(p.accent))
+        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorOf(p.accent), maxLines = 1)
     }
 }
 
@@ -779,11 +781,12 @@ private fun SheetButton(label: String, primary: Boolean, modifier: Modifier = Mo
     Box(
         modifier = modifier
             .height(40.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(colorOf(if (primary) p.accent else p.cardSoft))
+            .border(1.dp, colorOf(if (primary) p.accent else p.line), RoundedCornerShape(12.dp))
             .clickableNoIndication(onTap),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 13.sp, color = if (primary) Color.White else colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = if (primary) Color.White else colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
