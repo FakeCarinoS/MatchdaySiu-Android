@@ -48,6 +48,7 @@ object Live {
         League("bundesliga", "ger.1"),
         League("seriea", "ita.1"),
         League("ligue1", "fra.1"),
+        League("eng2", "eng.2"),
         League("ucl", "uefa.champions"),
     )
 

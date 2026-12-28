@@ -94,7 +94,7 @@ private const val EX_COACH = "coach"
 private const val EX_CLUB = "club"
 private const val EX_FOLLOW = "follow"
 private val EX_TABS = listOf(EX_ALL, EX_PLAYER, EX_COACH, EX_CLUB, EX_FOLLOW)
-private val EX_LEAGUES = listOf("", "laliga", "epl", "seriea", "bundesliga", "ligue1")
+private val EX_LEAGUES = listOf("", "laliga", "epl", "seriea", "bundesliga", "ligue1", "eng2")
 private val EX_POSITIONS = listOf("", "gk", "df", "mf", "fw")
 private val EX_SORTS = listOf("value", "goals", "age")
 

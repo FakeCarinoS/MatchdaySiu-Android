@@ -49,6 +49,7 @@ fun compLabel(key: String): String = when (key) {
     "bundesliga" -> t("德甲", "Bundesliga")
     "seriea" -> t("意甲", "Serie A")
     "ligue1" -> t("法甲", "Ligue 1")
+    "eng2" -> t("英冠", "Championship")
     "ucl" -> t("欧冠", "Champions League")
     else -> key
 }

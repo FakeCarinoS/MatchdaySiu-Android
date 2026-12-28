@@ -13,13 +13,13 @@ DATASETS = {
     "android": REPO / "app" / "src" / "main" / "assets" / "data",
     "harmony": REPO.parent / "harmony-app" / "entry" / "src" / "main" / "resources" / "rawfile" / "data",
 }
-EXPECT_TOTAL = 1896
-EXPECT_FINISHED = 850
-EXPECT_UPCOMING = 1046
-EXPECT_TIMELINE = 850
+EXPECT_TOTAL = 2448
+EXPECT_FINISHED = 1126
+EXPECT_UPCOMING = 1322
+EXPECT_TIMELINE = 1125
 EXPECT_MONTHS = 10
-EXPECT_COMPS = {"laliga": 380, "epl": 380, "bundesliga": 306, "seriea": 380, "ligue1": 306, "ucl": 144}
-EXPECT_STANDINGS_ROWS = {"laliga": 20, "epl": 20, "bundesliga": 18, "seriea": 20, "ligue1": 18, "ucl": 36}
+EXPECT_COMPS = {"laliga": 380, "epl": 380, "bundesliga": 306, "seriea": 380, "ligue1": 306, "eng2": 552, "ucl": 144}
+EXPECT_STANDINGS_ROWS = {"laliga": 20, "epl": 20, "bundesliga": 18, "seriea": 20, "ligue1": 18, "eng2": 24, "ucl": 36}
 
 
 def load(path):

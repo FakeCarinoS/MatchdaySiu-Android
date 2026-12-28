@@ -67,6 +67,7 @@ fun StandingsPage() {
     val canNear = rows.size > 8 && homeIndex >= 0
     val split = if (nearOnly && canNear) false else (isExpanded(s.layout) && rows.size > 12)
     val isUcl = comp == "ucl"
+    val isChampionship = comp == "eng2"
 
     fun chunk(part: Int): List<McStandingRow> {
         if (nearOnly && canNear) {
@@ -103,6 +104,7 @@ fun StandingsPage() {
                         Text(t("赛事排名", "Standings"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
                         Text(
                             if (isUcl) t("联赛阶段 · 36 队同榜 · 8 轮", "League phase · 36 clubs · 8 rounds")
+                            else if (isChampionship) t("24 队 · 2 直接升级 · 3-6 升级附加赛 · 22-24 降级", "24 clubs · top 2 promoted · 3-6 play-offs · 22-24 relegated")
                             else t("完整积分榜 · 主队行高亮", "Full tables · your club highlighted"),
                             fontSize = 11.sp, color = colorOf(p.muted),
                         )
@@ -194,6 +196,10 @@ fun StandingsPage() {
                     Legend("● ${t("1-8 直接晋级16强", "1-8 direct to R16")}", p.accent)
                     Legend("● ${t("9-24 附加赛", "9-24 play-off")}", "#2D7DD2")
                     Legend("● ${t("25-36 出局", "25-36 out")}", "#C0392B")
+                } else if (isChampionship) {
+                    Legend("● ${t("1-2 直接升级", "1-2 automatic promotion")}", p.accent)
+                    Legend("● ${t("3-6 升级附加赛", "3-6 promotion play-offs")}", "#2D7DD2")
+                    Legend("● ${t("22-24 降级", "22-24 relegation")}", "#C0392B")
                 } else {
                     Legend("● ${t("欧冠区", "UCL")}", p.accent)
                     Legend("● ${t("欧联区", "UEL")}", "#2D7DD2")
@@ -221,10 +227,17 @@ fun StandingsPage() {
     } else if (dialog == "zones") {
         McAlert(
             title = t("分区说明", "Zone legend"),
-            message = t(
-                "1-4 名：欧冠正赛\n5 名：欧联杯\n6 名：欧会杯资格赛\n倒数第 3 名：保级附加赛\n最后两名：直接降级",
-                "1-4: UCL group stage\n5: Europa League\n6: Conference League qualifier\n3rd from bottom: relegation play-off\nBottom two: direct relegation",
-            ),
+            message = if (isChampionship) {
+                t(
+                    "1-2 名：直接升级\n3-6 名：升级附加赛\n22-24 名：降级",
+                    "1-2: automatic promotion\n3-6: promotion play-offs\n22-24: relegation",
+                )
+            } else {
+                t(
+                    "1-4 名：欧冠正赛\n5 名：欧联杯\n6 名：欧会杯资格赛\n倒数第 3 名：保级附加赛\n最后两名：直接降级",
+                    "1-4: UCL group stage\n5: Europa League\n6: Conference League qualifier\n3rd from bottom: relegation play-off\nBottom two: direct relegation",
+                )
+            },
             buttons = listOf(t("知道了", "Got it") to { dialog = "" }),
             onDismiss = { dialog = "" },
         )
@@ -254,7 +267,7 @@ private fun StandingsColumn(
                 if (index > 0) {
                     HorizontalDivider(thickness = 1.dp, color = colorOf(withAlpha(p.line, 0.7)))
                 }
-                StandingsRow(rows[index], isUcl, total)
+                StandingsRow(rows[index], comp, total)
             }
         }
     }
@@ -276,11 +289,18 @@ private fun StandingsHeaderRow() {
     }
 }
 
-private fun zoneColor(rank: Int, isUcl: Boolean, total: Int, accent: String, ink: String): String {
+private fun zoneColor(rank: Int, comp: String, total: Int, accent: String, ink: String): String {
+    val isUcl = comp == "ucl"
     if (isUcl) {
         if (rank <= 8) return accent
         if (rank <= 24) return "#2D7DD2"
         return "#C0392B"
+    }
+    if (comp == "eng2") {
+        if (rank <= 2) return accent
+        if (rank <= 6) return "#2D7DD2"
+        if (total >= 18 && rank > total - 3) return "#C0392B"
+        return withAlpha(ink, 0.35)
     }
     if (rank <= 4) return accent
     if (rank == 5) return "#2D7DD2"
@@ -291,9 +311,10 @@ private fun zoneColor(rank: Int, isUcl: Boolean, total: Int, accent: String, ink
 }
 
 @Composable
-private fun StandingsRow(item: McStandingRow, isUcl: Boolean, total: Int) {
+private fun StandingsRow(item: McStandingRow, comp: String, total: Int) {
     val s = AppStore.get()
     val p = s.themePalette()
+    val isUcl = comp == "ucl"
     val rank = item.rank ?: 0
     val mine = s.homeId == (item.team_id ?: "")
     val showTop = isUcl && (rank == 9 || rank == 25)
@@ -316,7 +337,7 @@ private fun StandingsRow(item: McStandingRow, isUcl: Boolean, total: Int) {
                         .width(3.dp)
                         .height(18.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(colorOf(zoneColor(rank, isUcl, total, p.accent, p.ink)))
+                        .background(colorOf(zoneColor(rank, comp, total, p.accent, p.ink)))
                 )
                 Text(
                     "$rank",

@@ -678,7 +678,7 @@ class AppStore private constructor() {
     fun competitionKeys(): List<String> {
         val order = snapshot.league_order ?: emptyList()
         if (order.isNotEmpty()) return order
-        return listOf("laliga", "epl", "bundesliga", "seriea", "ligue1", "ucl")
+        return listOf("laliga", "epl", "bundesliga", "seriea", "ligue1", "eng2", "ucl")
     }
 
     fun standings(key: String): List<McStandingRow> {

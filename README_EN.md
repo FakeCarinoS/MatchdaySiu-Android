@@ -19,10 +19,11 @@ Both apps share the same bundled 2026/27 season dataset (1,896 matches across th
 
 ## Implemented
 
-- **Data layer**: reads the same bundled 2026/27 season JSON snapshot as the HarmonyOS app (1,896 matches across the top five leagues + Champions League, standings, crests and league logos), fully offline; refreshes incrementally from ESPN / mirror sources when online and caches locally
+- **Data layer**: reads the same bundled 2026/27 season JSON snapshot as the HarmonyOS app (2,448 matches across the top five leagues + Championship + Champions League, standings, crests and league logos), fully offline; refreshes incrementally from ESPN / mirror sources when online and caches locally
 - **Home**: club header, next match (countdown / calendar / copy), latest result, standings, scorers, squad card and editable quick entries
 - **Fixtures & calendar**: list / calendar views, date groups with sticky filters, competition / status / focus / month / keyword filters, favorites (swipe or long-press), match detail with event timeline, `.ics` export
-- **Standings**: six competitions switchable, home team row highlighted with zone legend
+- **Standings**: seven competitions switchable (Championship promotion/play-off/relegation zones included), home team row highlighted with zone legend
+- **Explore**: alias/fuzzy search for players, coaches and clubs, filtering/sorting, profiles, comparison, renaming and follows
 - **Squad**: formation pitch (common XI / last match XI), player card and bench
 - **Team data / Club / News**: standings, leaders, transfers, club profile and honours, news list and favorites
 - **Me**: avatar and nickname, followed clubs, saved matches and news, settings entry
@@ -49,7 +50,7 @@ MatchdaySiu-Android/
 ├── app/src/main/
 │   ├── assets/
 │   │   ├── data/            # Bundled season JSON snapshot (same as HarmonyOS app)
-│   │   ├── logos/           # Crests for 111 clubs
+│   │   ├── logos/           # Crests for 120 clubs
 │   │   ├── logos_small/     # Small crests
 │   │   └── leagues/         # League logos
 │   ├── java/com/fctools/matchdaysiu/

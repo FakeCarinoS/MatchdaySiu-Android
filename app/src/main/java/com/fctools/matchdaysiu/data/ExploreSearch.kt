@@ -447,6 +447,7 @@ private val LEAGUE_WORDS: List<McLeagueEntry> = listOf(
     McLeagueEntry("bundesliga", "德甲 Bundesliga"),
     McLeagueEntry("seriea", "意甲 Serie A"),
     McLeagueEntry("ligue1", "法甲 Ligue 1"),
+    McLeagueEntry("eng2", "英冠 Championship EFL Championship"),
     McLeagueEntry("ucl", "欧冠 Champions League"),
 )
 
