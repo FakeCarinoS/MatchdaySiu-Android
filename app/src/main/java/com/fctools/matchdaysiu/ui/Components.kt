@@ -365,6 +365,7 @@ fun McChip(
     val borderColor = if (active) colorOf(withAlpha("#FFFFFF", 0.34)) else colorOf(withAlpha(p.ink, 0.06))
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberSpringPressScale(interactionSource)
+    val tapHaptic = rememberTapHaptic()
     Box(
         modifier
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
@@ -372,7 +373,7 @@ fun McChip(
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                onClick = onTap,
+                onClick = { tapHaptic(); onTap() },
             )
             .minimumInteractiveComponentSize()
             .height(if (compact) McTokens.ChipHeightCompact else McTokens.ChipHeight)

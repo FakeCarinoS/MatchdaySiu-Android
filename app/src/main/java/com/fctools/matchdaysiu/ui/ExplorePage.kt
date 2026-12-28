@@ -449,6 +449,7 @@ private fun ExploreActionButton(
     val shape = RoundedCornerShape(McTokens.RadiusButton)
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberSpringPressScale(interactionSource)
+    val tapHaptic = rememberTapHaptic()
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
@@ -456,7 +457,7 @@ private fun ExploreActionButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                onClick = onClick,
+                onClick = { tapHaptic(); onClick() },
             )
             .minimumInteractiveComponentSize()
             .height(McTokens.ButtonHeight)

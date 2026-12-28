@@ -527,6 +527,7 @@ private fun SmallAction(label: String, onTap: () -> Unit) {
     val p = s.themePalette()
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberSpringPressScale(interactionSource)
+    val tapHaptic = rememberTapHaptic()
     Box(
         Modifier
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
@@ -534,7 +535,7 @@ private fun SmallAction(label: String, onTap: () -> Unit) {
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                onClick = onTap,
+                onClick = { tapHaptic(); onTap() },
             )
             .minimumInteractiveComponentSize()
             .height(McTokens.CompactButtonHeight)
@@ -847,6 +848,7 @@ private fun SheetButton(label: String, primary: Boolean, modifier: Modifier = Mo
     val shape = RoundedCornerShape(McTokens.RadiusButton)
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberSpringPressScale(interactionSource)
+    val tapHaptic = rememberTapHaptic()
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
@@ -854,7 +856,7 @@ private fun SheetButton(label: String, primary: Boolean, modifier: Modifier = Mo
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                onClick = onTap,
+                onClick = { tapHaptic(); onTap() },
             )
             .minimumInteractiveComponentSize()
             .height(McTokens.ButtonHeight)

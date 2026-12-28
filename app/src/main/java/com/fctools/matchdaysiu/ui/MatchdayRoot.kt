@@ -1,7 +1,10 @@
 package com.fctools.matchdaysiu.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,12 +50,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fctools.matchdaysiu.LoadingOrError
@@ -66,6 +76,11 @@ import com.fctools.matchdaysiu.model.AppStore
 import com.fctools.matchdaysiu.model.MODULES
 import com.fctools.matchdaysiu.common.moduleLabel
 import com.fctools.matchdaysiu.common.moduleShort
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 fun isRail(layout: String): Boolean = layout != "compact"
 
@@ -405,10 +420,7 @@ private fun FloatingDock() {
         when (s.dockMode) {
             "orb" -> OrbNav(items, s, p, bottomPad)
             "smart" -> if (s.dockCollapsed) {
-                OrbButton(
-                    s, p, open = false, onTap = { s.restoreDock() },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = bottomPad + 6.dp),
-                )
+                OrbNav(items, s, p, bottomPad, smartRestore = true)
             } else {
                 DockCapsule(s, p, items, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPad))
             }
@@ -420,6 +432,7 @@ private fun FloatingDock() {
 @Composable
 private fun DockCapsule(s: AppStore, p: com.fctools.matchdaysiu.common.McPalette, items: List<String>, modifier: Modifier = Modifier) {
     val dockWidth = 58 * items.size + 16
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .width(dockWidth.dp)
@@ -440,6 +453,7 @@ private fun DockCapsule(s: AppStore, p: com.fctools.matchdaysiu.common.McPalette
                     .clip(RoundedCornerShape(18.dp))
                     .background(if (selected) colorOf(withAlpha(p.accent, 0.6)) else Color.Transparent)
                     .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (s.dockMode == "smart") s.guardDock()
                         if (s.module != key) s.module = key
                     },
@@ -496,11 +510,60 @@ private fun OrbButton(
 }
 
 @Composable
-private fun OrbNav(items: List<String>, s: AppStore, p: com.fctools.matchdaysiu.common.McPalette, bottomPad: Dp) {
+private fun OrbNav(
+    items: List<String>,
+    s: AppStore,
+    p: com.fctools.matchdaysiu.common.McPalette,
+    bottomPad: Dp,
+    smartRestore: Boolean = false,
+) {
     var open by remember { mutableStateOf(false) }
+    var orbX by remember { mutableStateOf<Float?>(null) }
+    var orbY by remember { mutableStateOf<Float?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    var lastDragEnd by remember { mutableStateOf(0L) }
+    var flingTarget by remember { mutableStateOf<Offset?>(null) }
+    val haptic = LocalHapticFeedback.current
     val satellites = items.filter { it != s.module }
-    LaunchedEffect(s.dockMode) { open = false }
-    Box(Modifier.fillMaxSize()) {
+    LaunchedEffect(s.dockMode) {
+        open = false
+        orbX = null
+        orbY = null
+        dragging = false
+        flingTarget = null
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val w = with(density) { maxWidth.toPx() }
+        val h = with(density) { maxHeight.toPx() }
+        val minX = with(density) { 34.dp.toPx() }
+        val maxX = (w - minX).coerceAtLeast(minX)
+        val minY = with(density) { (s.contentTop + 48).dp.toPx() }
+        val maxY = (h - with(density) { (s.contentBottom + 48).dp.toPx() }).coerceAtLeast(minY)
+        val defX = w - with(density) { 40.dp.toPx() }
+        val defY = h - with(density) { (bottomPad + 32.dp).toPx() }
+        val half = with(density) { 26.dp.toPx() }
+        fun clampX(v: Float) = v.coerceIn(minX, maxX)
+        fun clampY(v: Float) = v.coerceIn(minY, maxY)
+        val cx = clampX(orbX ?: defX)
+        val cy = clampY(orbY ?: defY)
+        val onRight = cx >= w / 2f
+        val topHalf = cy < h * 0.46f
+
+        LaunchedEffect(flingTarget) {
+            val target = flingTarget ?: return@LaunchedEffect
+            val startX = orbX ?: defX
+            val startY = orbY ?: defY
+            animate(0f, 1f, animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.72f)) { value, _ ->
+                orbX = startX + (target.x - startX) * value
+                orbY = startY + (target.y - startY) * value
+            }
+            orbX = target.x
+            orbY = target.y
+            flingTarget = null
+        }
+
         if (open) {
             Box(
                 Modifier
@@ -508,54 +571,123 @@ private fun OrbNav(items: List<String>, s: AppStore, p: com.fctools.matchdaysiu.
                     .background(colorOf(withAlpha("#04170F", 0.14)))
                     .clickableNoIndication { open = false }
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = bottomPad + 70.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (key in satellites) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickableNoIndication {
-                                open = false
-                                if (s.module != key) s.module = key
-                            }
-                            .padding(2.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(colorOf(withAlpha(p.card, if (frostedOn(s)) 0.88 else 0.98)))
-                                .border(1.dp, colorOf(s.edgeColor()), CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = moduleIcon(key, false),
-                                contentDescription = moduleLabel(key),
-                                tint = colorOf(p.accent),
-                                modifier = Modifier.size(20.dp),
-                            )
+            val count = satellites.size
+            val radius = with(density) { (if (count >= 5) 104.dp else 90.dp).toPx() }
+            val dir = if (onRight) -1f else 1f
+            val ydir = if (topHalf) 1f else -1f
+            satellites.forEachIndexed { index, key ->
+                val angle = (if (count <= 1) 45f else 6f + (84f - 6f) * index / (count - 1)) * PI / 180.0
+                val sx = cx + dir * cos(angle).toFloat() * radius - with(density) { 27.dp.toPx() }
+                val sy = cy + ydir * sin(angle).toFloat() * radius - with(density) { 29.dp.toPx() }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .offset { IntOffset(sx.roundToInt(), sy.roundToInt()) }
+                        .width(58.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickableNoIndication {
+                            open = false
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (s.module != key) s.module = key
                         }
-                        Text(
-                            moduleShort(key),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colorOf(p.ink),
-                            maxLines = 1,
+                        .padding(2.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(colorOf(withAlpha(p.card, if (frostedOn(s)) 0.88 else 0.98)))
+                            .border(1.dp, colorOf(s.edgeColor()), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = moduleIcon(key, false),
+                            contentDescription = moduleLabel(key),
+                            tint = colorOf(p.accent),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
+                    Text(
+                        moduleShort(key),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colorOf(p.ink),
+                        maxLines = 1,
+                    )
                 }
             }
         }
+
+        if (dragging) {
+            val halo = with(density) { 37.dp.toPx() }
+            Box(
+                Modifier
+                    .offset { IntOffset((cx - halo).roundToInt(), (cy - halo).roundToInt()) }
+                    .size(74.dp)
+                    .clip(CircleShape)
+                    .background(colorOf(withAlpha(p.accent, 0.08)))
+                    .border(1.5.dp, colorOf(withAlpha(p.accent, 0.45)), CircleShape),
+            )
+        }
+
         OrbButton(
-            s, p, open = open, onTap = { open = !open },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = bottomPad + 6.dp),
+            s, p, open = open,
+            onTap = {
+                if (System.currentTimeMillis() - lastDragEnd >= 260) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (smartRestore) {
+                        open = false
+                        s.restoreDock()
+                    } else {
+                        open = !open
+                    }
+                }
+            },
+            modifier = Modifier
+                .offset { IntOffset((cx - half).roundToInt(), (cy - half).roundToInt()) }
+                .graphicsLayer {
+                    val scale = if (dragging) 1.10f else if (open) 1.06f else 1f
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .pointerInput(s.dockMode, w, h) {
+                    var vx = 0f
+                    var vy = 0f
+                    var lastMove = 0L
+                    detectDragGestures(
+                        onDragStart = {
+                            dragging = true
+                            open = false
+                            vx = 0f
+                            vy = 0f
+                            lastMove = 0L
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            orbX = clampX((orbX ?: defX) + drag.x)
+                            orbY = clampY((orbY ?: defY) + drag.y)
+                            val now = change.uptimeMillis
+                            val dt = if (lastMove == 0L) 1f else (now - lastMove).coerceAtLeast(1L).toFloat()
+                            vx = drag.x / dt
+                            vy = drag.y / dt
+                            lastMove = now
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            lastDragEnd = System.currentTimeMillis()
+                            flingTarget = Offset(
+                                clampX((orbX ?: defX) + vx * 110f),
+                                clampY((orbY ?: defY) + vy * 110f),
+                            )
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            lastDragEnd = System.currentTimeMillis()
+                        },
+                    )
+                },
         )
     }
 }

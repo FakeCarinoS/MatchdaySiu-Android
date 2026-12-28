@@ -310,6 +310,7 @@ private fun ActionButton(label: String, primary: Boolean = false, modifier: Modi
     val shape = RoundedCornerShape(McTokens.RadiusButton)
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberSpringPressScale(interactionSource)
+    val tapHaptic = rememberTapHaptic()
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
@@ -318,7 +319,7 @@ private fun ActionButton(label: String, primary: Boolean = false, modifier: Modi
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 enabled = enabled,
-                onClick = onTap,
+                onClick = { tapHaptic(); onTap() },
             )
             .minimumInteractiveComponentSize()
             .height(McTokens.ButtonHeight)

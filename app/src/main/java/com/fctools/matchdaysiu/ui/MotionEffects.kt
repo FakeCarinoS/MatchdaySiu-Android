@@ -1,5 +1,6 @@
 package com.fctools.matchdaysiu.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +65,13 @@ import com.fctools.matchdaysiu.model.AppStore
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+/** Light tap haptic (Harmony's tapFeedback equivalent, API 26+ via platform haptics). */
+@Composable
+fun rememberTapHaptic(): () -> Unit {
+    val view = LocalView.current
+    return remember(view) { { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) } }
+}
 
 // Production motion primitives adopted from the motion lab (01/02/03/05/06/07/09).
 
