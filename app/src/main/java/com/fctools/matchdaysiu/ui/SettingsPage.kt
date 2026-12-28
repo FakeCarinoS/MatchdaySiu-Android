@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -281,17 +284,7 @@ private fun SettingsSwitchRow(title: String, desc: String, checked: Boolean, onC
                 Text(desc, fontSize = 11.sp, color = colorOf(p.muted), lineHeight = 14.sp)
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = colorOf(p.accent),
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = colorOf(withAlpha(p.muted, 0.35)),
-                uncheckedBorderColor = Color.Transparent,
-            ),
-        )
+        ElasticSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -315,10 +308,18 @@ private fun ActionButton(label: String, primary: Boolean = false, modifier: Modi
     val s = AppStore.get()
     val p = s.themePalette()
     val shape = RoundedCornerShape(McTokens.RadiusButton)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberSpringPressScale(interactionSource)
     Box(
         modifier = modifier
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(shape)
-            .clickable(enabled = enabled, onClick = onTap)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                onClick = onTap,
+            )
             .minimumInteractiveComponentSize()
             .height(McTokens.ButtonHeight)
             .background(colorOf(if (primary) p.accent else p.cardSoft))

@@ -1,14 +1,25 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.animation.ExperimentalSharedTransitionApi::class,
+)
 
 package com.fctools.matchdaysiu.ui
 
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -50,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -435,10 +447,17 @@ private fun ExploreActionButton(
     val s = AppStore.get()
     val p = s.themePalette()
     val shape = RoundedCornerShape(McTokens.RadiusButton)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberSpringPressScale(interactionSource)
     Box(
         modifier = modifier
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(shape)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
             .minimumInteractiveComponentSize()
             .height(McTokens.ButtonHeight)
             .background(colorOf(if (active) p.accent else s.surface()))
@@ -481,20 +500,20 @@ private fun ExploreInfoRow(label: String, value: String) {
 }
 
 @Composable
-private fun ExplorePlayerAvatar(item: McExplorePlayer, size: Dp) {
+private fun ExplorePlayerAvatar(item: McExplorePlayer, size: Dp, modifier: Modifier = Modifier) {
     val s = AppStore.get()
     val p = s.themePalette()
     val hasBundled = item.photoId.isNotEmpty() && s.photoUrl(item.photoId).isNotEmpty()
     when {
-        hasBundled -> PlayerPhoto(id = item.photoId, name = item.name, size = size)
+        hasBundled -> PlayerPhoto(id = item.photoId, name = item.name, size = size, modifier = modifier)
         item.image.isNotEmpty() -> AsyncImage(
             model = item.image,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(size).clip(CircleShape).background(colorOf(p.accentSoft)),
+            modifier = modifier.size(size).clip(CircleShape).background(colorOf(p.accentSoft)),
         )
         else -> Box(
-            Modifier.size(size).clip(CircleShape).background(colorOf(p.accentSoft)),
+            modifier.size(size).clip(CircleShape).background(colorOf(p.accentSoft)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -503,6 +522,85 @@ private fun ExplorePlayerAvatar(item: McExplorePlayer, size: Dp) {
                 fontWeight = FontWeight.Bold,
                 color = colorOf(p.accent),
             )
+        }
+    }
+}
+
+/** 08 — shared-element header expansion inside player detail (tap header to expand/collapse). */
+@Composable
+private fun SharedPlayerHeader(value: McExplorePlayer) {
+    val s = AppStore.get()
+    val p = s.themePalette()
+    var expanded by remember(value.id) { mutableStateOf(false) }
+    SharedTransitionLayout(Modifier.fillMaxWidth()) {
+        AnimatedContent(
+            targetState = expanded,
+            transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) },
+            label = "explorePlayerHeader",
+        ) { open ->
+            val avs = this
+            val avatarKey = "exploreHeadAvatar:${value.id}"
+            val nameKey = "exploreHeadName:${value.id}"
+            if (!open) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { expanded = true }.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ExplorePlayerAvatar(
+                        value, 64.dp,
+                        Modifier.sharedElement(rememberSharedContentState(avatarKey), animatedVisibilityScope = avs),
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            s.playerName(value.id, value.rawName),
+                            fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink),
+                            modifier = Modifier.sharedElement(rememberSharedContentState(nameKey), animatedVisibilityScope = avs),
+                        )
+                        if (value.subName.isNotEmpty()) Text(value.subName, fontSize = 11.sp, color = colorOf(p.muted))
+                        Text(
+                            "${value.clubName} · ${posLabel(value.position)}${if (value.value > 0) " · ${money(value.value)}" else ""}",
+                            fontSize = 11.sp, color = colorOf(p.inkSoft),
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(McTokens.RadiusCard))
+                        .background(colorOf(s.surfaceSoft()))
+                        .clickable { expanded = false }
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ExplorePlayerAvatar(
+                            value, 88.dp,
+                            Modifier.sharedElement(rememberSharedContentState(avatarKey), animatedVisibilityScope = avs),
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                s.playerName(value.id, value.rawName),
+                                fontSize = 21.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink),
+                                modifier = Modifier.sharedElement(rememberSharedContentState(nameKey), animatedVisibilityScope = avs),
+                            )
+                            if (value.subName.isNotEmpty()) Text(value.subName, fontSize = 11.sp, color = colorOf(p.muted))
+                            Text(
+                                "${value.clubName} · ${posLabel(value.position)}",
+                                fontSize = 11.sp, color = colorOf(p.inkSoft),
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(if (value.value > 0) money(value.value) else "—", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+                        if (value.hasSeason) {
+                            Text("${value.goals} ${t("球", "G")} · ${value.assists} ${t("助", "A")}", fontSize = 11.sp, color = colorOf(p.inkSoft))
+                        }
+                        Text(t("再点一下收起", "Tap to collapse"), fontSize = 11.sp, color = colorOf(p.muted))
+                    }
+                }
+            }
         }
     }
 }
@@ -1283,8 +1381,16 @@ private fun ExploreHomeClubCard(onOpen: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
     val ref = s.homeTeam()
+    val shape = RoundedCornerShape(McTokens.RadiusCard)
+    val aurora = rememberAuroraBrush()
     Row(
-        Modifier.fillMaxWidth().exCard(s).clickable(onClick = onOpen).padding(12.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(aurora)
+            .border(1.dp, colorOf(s.edgeColor()), shape)
+            .clickable(onClick = onOpen)
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -1387,17 +1493,7 @@ private fun ExploreDetailPane(
             when (kind) {
                 EX_PLAYER -> if (player != null) {
                     val value = player
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ExplorePlayerAvatar(value, 64.dp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(s.playerName(value.id, value.rawName), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-                            if (value.subName.isNotEmpty()) Text(value.subName, fontSize = 11.sp, color = colorOf(p.muted))
-                            Text(
-                                "${value.clubName} · ${posLabel(value.position)}${if (value.value > 0) " · ${money(value.value)}" else ""}",
-                                fontSize = 11.sp, color = colorOf(p.inkSoft),
-                            )
-                        }
-                    }
+                    SharedPlayerHeader(value)
                     if (value.hasSeason) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ExploreStatBox(if (value.value > 0) money(value.value) else "—", t("身价", "Value"), Modifier.weight(1f))

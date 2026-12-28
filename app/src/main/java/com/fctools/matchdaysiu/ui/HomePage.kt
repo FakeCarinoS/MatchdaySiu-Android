@@ -1,5 +1,9 @@
 package com.fctools.matchdaysiu.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,6 +82,16 @@ fun HomePage() {
         }
     }
 
+    val cards = s.homeCardList()
+    var revealed by remember { mutableStateOf(0) }
+    LaunchedEffect(cards) {
+        revealed = 0
+        for (i in cards.indices) {
+            delay(55)
+            revealed = i + 1
+        }
+    }
+
     ScreenLazyColumn(spacing = 10.dp) {
         item(key = "hero") { ClubHero() }
         if (s.favPlayers.isNotEmpty() || s.favCoaches.isNotEmpty() || s.followIds.isNotEmpty()) {
@@ -111,36 +125,40 @@ fun HomePage() {
             }
         }
 
-        val cards = s.homeCardList()
         items(cards.size, key = { "home-${cards[it]}" }) { index ->
             val key = cards[index]
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (edit) {
-                            Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .border(1.dp, colorOf(withAlpha(p.accent, 0.45)), RoundedCornerShape(18.dp))
-                                .padding(8.dp)
-                        } else Modifier
-                    ),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            AnimatedVisibility(
+                visible = edit || index < revealed,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 8 },
             ) {
-                if (edit) {
-                    EditBar(key, onMove = { step ->
-                        val list = s.homeCardList()
-                        val at = list.indexOf(key)
-                        if (at >= 0) s.homeCardMove(at, at + step)
-                    }, onRemove = { s.homeCardToggle(key, false) })
-                }
-                when (key) {
-                    "next" -> NextCard(cdText, onExport = { ics.ask() })
-                    "last" -> LastCard()
-                    "standing" -> StandingCard()
-                    "scorers" -> ScorersCard()
-                    "squad" -> SquadCard()
-                    else -> QuickCard(edit, s)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (edit) {
+                                Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .border(1.dp, colorOf(withAlpha(p.accent, 0.45)), RoundedCornerShape(18.dp))
+                                    .padding(8.dp)
+                            } else Modifier
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (edit) {
+                        EditBar(key, onMove = { step ->
+                            val list = s.homeCardList()
+                            val at = list.indexOf(key)
+                            if (at >= 0) s.homeCardMove(at, at + step)
+                        }, onRemove = { s.homeCardToggle(key, false) })
+                    }
+                    when (key) {
+                        "next" -> NextCard(cdText, onExport = { ics.ask() })
+                        "last" -> LastCard()
+                        "standing" -> StandingCard()
+                        "scorers" -> ScorersCard()
+                        "squad" -> SquadCard()
+                        else -> QuickCard(edit, s)
+                    }
                 }
             }
         }

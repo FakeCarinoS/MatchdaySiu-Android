@@ -57,6 +57,7 @@ import com.fctools.matchdaysiu.service.Live
 import com.fctools.matchdaysiu.service.LiveWatch
 import com.fctools.matchdaysiu.service.ReminderService
 import com.fctools.matchdaysiu.ui.MatchdayRoot
+import com.fctools.matchdaysiu.ui.LoadingSkeleton
 import com.fctools.matchdaysiu.ui.clickableNoIndication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -303,15 +304,7 @@ fun LoadingOrError(s: AppStore, onRetry: () -> Unit) {
                 }
             }
         } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(40.dp),
-                    color = colorOf(p.accent),
-                    strokeWidth = 3.dp,
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(t("正在加载内嵌数据…", "Loading bundled data…"), fontSize = 12.sp, color = colorOf(p.muted))
-            }
+            LoadingSkeleton(s)
         }
     }
 }

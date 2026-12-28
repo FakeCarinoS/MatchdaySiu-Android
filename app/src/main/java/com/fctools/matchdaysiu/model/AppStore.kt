@@ -178,7 +178,7 @@ class AppStore private constructor() {
     var exploreVisibleCount by mutableStateOf(30)
     var exploreScrollIndex: Int = 0
     var exploreScrollOffset: Int = 0
-    var motionLabOpen by mutableStateOf(false)
+    var celebration by mutableStateOf(0)
     var liveAt by mutableStateOf("")
     var liveAtMs by mutableStateOf(0L)
     var liveNote by mutableStateOf("")
@@ -992,6 +992,7 @@ class AppStore private constructor() {
         val at = list.indexOf(id)
         if (at >= 0) list.removeAt(at) else list.add(id)
         favPlayers = list
+        if (at < 0) celebration++
         saveSettings()
     }
 
@@ -1003,6 +1004,7 @@ class AppStore private constructor() {
         val at = list.indexOf(id)
         if (at >= 0) list.removeAt(at) else list.add(id)
         favCoaches = list
+        if (at < 0) celebration++
         saveSettings()
     }
 
@@ -1010,7 +1012,9 @@ class AppStore private constructor() {
 
     fun toggleClubFollow(id: String) {
         if (id.isEmpty() || id == homeId) return
+        val wasFollowing = clubFollowed(id)
         followToggle(id)
+        if (!wasFollowing && clubFollowed(id)) celebration++
     }
 
     fun pushRecent(kind: String, id: String) {
@@ -1826,7 +1830,7 @@ class AppStore private constructor() {
         exploreVisibleCount = 30
         exploreScrollIndex = 0
         exploreScrollOffset = 0
-        motionLabOpen = false
+        celebration = 0
         nickname = ""
         avatarUri = ""
         avatarPreset = ""

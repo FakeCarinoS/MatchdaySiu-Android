@@ -1254,7 +1254,11 @@ private fun MatchRow(
             }
             Column(Modifier.width(52.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(m.time_cst ?: "--:--", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink))
-                Text(stateLabel, fontSize = 11.sp, color = colorOf(if (s.matchIsLive(m)) p.accent else p.muted))
+                if (s.matchIsLive(m)) {
+                    LivePulseBadge(stateLabel)
+                } else {
+                    Text(stateLabel, fontSize = 11.sp, color = colorOf(p.muted))
+                }
                 Text(compLabel(m.competition ?: ""), fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
             }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1571,15 +1575,18 @@ private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
                         if (m.is_past ?: false) (m.score_text ?: "-") else "VS",
                         fontSize = 26.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink),
                     )
-                    Text(
-                        when {
-                            s.matchIsLive(m) -> t("进行中", "Live")
-                            s.matchIsFinal(m) -> t("已结束", "Full time")
-                            (m.time_confirmed ?: false) -> t("已确认", "Confirmed")
-                            else -> t("时间待定", "Time TBD")
-                        },
-                        fontSize = 11.sp, color = colorOf(p.muted),
-                    )
+                    if (s.matchIsLive(m)) {
+                        LivePulseBadge(t("进行中", "Live"))
+                    } else {
+                        Text(
+                            when {
+                                s.matchIsFinal(m) -> t("已结束", "Full time")
+                                (m.time_confirmed ?: false) -> t("已确认", "Confirmed")
+                                else -> t("时间待定", "Time TBD")
+                            },
+                            fontSize = 11.sp, color = colorOf(p.muted),
+                        )
+                    }
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Logo(m.away?.id ?: "", 44.dp)

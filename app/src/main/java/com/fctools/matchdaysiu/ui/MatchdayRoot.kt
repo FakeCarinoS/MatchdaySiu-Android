@@ -137,10 +137,8 @@ fun MatchdayRoot() {
         StreamPlayerOverlay()
     }
 
-    // Temporary candidate motion gallery (opened from Me -> Motion lab); not wired into production UI.
-    if (s.motionLabOpen) {
-        MotionLabPage(onClose = { s.motionLabOpen = false })
-    }
+    // Follow/favourite success confetti (03).
+    if (s.celebration > 0) ConfettiOverlay(s.celebration)
 }
 
 // ---------------------------------------------------------------------------

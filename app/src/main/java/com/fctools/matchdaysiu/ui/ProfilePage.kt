@@ -11,6 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -318,11 +321,7 @@ fun ProfilePage() {
                 onRemoveNews = { item, index -> s.favNewsToggle(item.id ?: index.toString()) },
             )
 
-            ProfileMenuSection(
-                onNavigate = { openSettings(it) },
-                onStreams = { streamSheetOpen = true },
-                onMotionLab = { s.motionLabOpen = true },
-            )
+            ProfileMenuSection(onNavigate = { openSettings(it) }, onStreams = { streamSheetOpen = true })
 
             Text(
                 t("数据为编译期快照，联网可更新", "Bundled snapshot, refreshable online"),
@@ -526,10 +525,17 @@ private fun ProfileFollowCount(value: String, label: String, modifier: Modifier 
 private fun SmallAction(label: String, onTap: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberSpringPressScale(interactionSource)
     Box(
         Modifier
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(RoundedCornerShape(McTokens.RadiusButton))
-            .clickable(onClick = onTap)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onTap,
+            )
             .minimumInteractiveComponentSize()
             .height(McTokens.CompactButtonHeight)
             .background(colorOf(p.accentSoft))
@@ -684,7 +690,7 @@ private fun ProfileFavSection(
 }
 
 @Composable
-private fun ProfileMenuSection(onNavigate: (String) -> Unit, onStreams: () -> Unit = {}, onMotionLab: () -> Unit = {}) {
+private fun ProfileMenuSection(onNavigate: (String) -> Unit, onStreams: () -> Unit = {}) {
     val s = AppStore.get()
     val p = s.themePalette()
     Column(
@@ -696,7 +702,6 @@ private fun ProfileMenuSection(onNavigate: (String) -> Unit, onStreams: () -> Un
         ProfileMenuRow("club", t("主队与背景", "Club & wallpaper"), t("壁纸、主队、光晕", "Wallpaper, club, glow")) { onNavigate("wallpaper") }
         ProfileMenuRow("teamdata", t("数据与缓存", "Data & cache"), t("缓存、导出、联网", "Cache, export, live")) { onNavigate("data") }
         ProfileMenuRow("news", t("通知与提醒", "Notifications"), t("开赛、比分、免打扰", "Kickoff, score, quiet")) { onNavigate("notify") }
-        ProfileMenuRow("explore", t("动效实验室（候选）", "Motion lab (candidates)"), t("试一试 · 挑几个再移植", "Try & pick motion ideas")) { onMotionLab() }
     }
 }
 
@@ -840,10 +845,17 @@ private fun SheetButton(label: String, primary: Boolean, modifier: Modifier = Mo
     val s = AppStore.get()
     val p = s.themePalette()
     val shape = RoundedCornerShape(McTokens.RadiusButton)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberSpringPressScale(interactionSource)
     Box(
         modifier = modifier
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(shape)
-            .clickable(onClick = onTap)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onTap,
+            )
             .minimumInteractiveComponentSize()
             .height(McTokens.ButtonHeight)
             .background(colorOf(if (primary) p.accent else p.cardSoft))
