@@ -1313,6 +1313,7 @@ private fun ExploreEmpty(tab: String, onBrowsePlayers: () -> Unit, onBrowseClubs
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        BouncingBall(ballSize = 56.dp)
         Text(
             when (tab) {
                 EX_PLAYER -> t("没有找到球员，换个关键字或筛选条件试试", "No players found, try another keyword or filter")

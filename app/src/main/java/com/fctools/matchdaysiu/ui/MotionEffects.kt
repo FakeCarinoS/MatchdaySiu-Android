@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.fctools.matchdaysiu.common.colorOf
 import com.fctools.matchdaysiu.common.t
@@ -284,4 +285,34 @@ fun rememberAuroraBrush(): Brush {
         start = Offset(x - widthPx, 0f),
         end = Offset(x, widthPx * 0.5f),
     )
+}
+
+/** Bouncing-ball empty-state illustration (Compose replica of Harmony's bouncing_ball Lottie). */
+@Composable
+fun BouncingBall(modifier: Modifier = Modifier, ballSize: Dp = 56.dp) {
+    val p = AppStore.get().themePalette()
+    val transition = rememberInfiniteTransition(label = "bouncingBall")
+    val t by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(760, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bouncingBallY",
+    )
+    Canvas(modifier.size(ballSize)) {
+        val radius = size.minDimension * 0.19f
+        val topY = radius + 2.dp.toPx()
+        val floorY = size.height - radius - 2.dp.toPx()
+        val cy = topY + (floorY - topY) * t
+        drawOval(
+            color = colorOf(p.ink).copy(alpha = 0.10f + 0.08f * t),
+            topLeft = Offset(center.x - radius * 1.25f, size.height - radius * 0.55f),
+            size = Size(radius * 2.5f, radius * 0.55f),
+        )
+        drawCircle(color = colorOf(p.accent), radius = radius, center = Offset(center.x, cy))
+        drawCircle(
+            color = Color.White.copy(alpha = 0.32f),
+            radius = radius * 0.26f,
+            center = Offset(center.x - radius * 0.30f, cy - radius * 0.30f),
+        )
+    }
 }
