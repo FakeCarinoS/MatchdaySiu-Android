@@ -1,6 +1,5 @@
 package com.fctools.matchdaysiu.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -152,9 +151,7 @@ private fun BackgroundLayer() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         if (uri.isNotEmpty()) {
-            val bmp = remember(uri) {
-                runCatching { BitmapFactory.decodeFile(uri.replace("file://", "")) }.getOrNull()
-            }
+            val bmp = rememberFileBitmap(uri)
             if (bmp != null) {
                 Image(
                     bitmap = bmp.asImageBitmap(),

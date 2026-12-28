@@ -44,9 +44,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -135,6 +139,7 @@ fun ProfilePage() {
     val p = s.themePalette()
     val context = LocalContext.current
     val toast = rememberToast()
+    val uiScope = rememberCoroutineScope()
 
     var settingsPage by remember { mutableStateOf("") }
     var avatarOpen by remember { mutableStateOf(false) }
@@ -147,11 +152,14 @@ fun ProfilePage() {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            val dest = "${context.filesDir.absolutePath}/avatar_pending.img"
-            if (cropSquare(context, uri, dest)) {
-                pendingAvatar = dest
-            } else {
-                toast(t("图片处理失败", "Failed to process image"))
+            uiScope.launch {
+                val dest = "${context.filesDir.absolutePath}/avatar_pending.img"
+                val ok = withContext(Dispatchers.IO) { cropSquare(context, uri, dest) }
+                if (ok) {
+                    pendingAvatar = dest
+                } else {
+                    toast(t("图片处理失败", "Failed to process image"))
+                }
             }
         }
     }
@@ -178,16 +186,20 @@ fun ProfilePage() {
 
     fun commitAvatar() {
         if (pendingAvatar.isEmpty()) return
-        val dest = "${context.filesDir.absolutePath}/avatar.img"
-        if (copyFile(pendingAvatar, dest)) {
-            s.avatarUri = dest
-            s.avatarPreset = ""
-            s.saveSettings()
-            pendingAvatar = ""
-            avatarOpen = false
-            toast(t("头像已更新", "Avatar updated"))
-        } else {
-            toast(t("保存失败", "Failed to save"))
+        val from = pendingAvatar
+        uiScope.launch {
+            val dest = "${context.filesDir.absolutePath}/avatar.img"
+            val ok = withContext(Dispatchers.IO) { copyFile(from, dest) }
+            if (ok) {
+                s.avatarUri = dest
+                s.avatarPreset = ""
+                s.saveSettings()
+                pendingAvatar = ""
+                avatarOpen = false
+                toast(t("头像已更新", "Avatar updated"))
+            } else {
+                toast(t("保存失败", "Failed to save"))
+            }
         }
     }
 
@@ -388,9 +400,7 @@ private fun ProfileAvatar(size: Dp, modifier: Modifier = Modifier) {
                 Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
             }
             s.avatarUri.isNotEmpty() -> {
-                val bmp = remember(s.avatarUri) {
-                    runCatching { BitmapFactory.decodeFile(s.avatarUri.replace("file://", "")) }.getOrNull()
-                }
+                val bmp = rememberFileBitmap(s.avatarUri)
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
@@ -704,7 +714,7 @@ private fun AvatarSheet(
         Text(t("头像", "Avatar"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (pendingAvatar.isNotEmpty()) {
-                val bmp = remember(pendingAvatar) { runCatching { BitmapFactory.decodeFile(pendingAvatar) }.getOrNull() }
+                val bmp = rememberFileBitmap(pendingAvatar)
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),

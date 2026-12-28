@@ -55,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -135,30 +136,56 @@ fun rememberToast(): (String) -> Unit {
 }
 
 object TeamLogos {
-    private val cache = LruCache<String, Bitmap>(96)
+    // Bound the cache by bytes rather than bitmap count.
+    private val cache = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
 
-    fun load(context: Context, teamId: String): Bitmap? {
+    fun peek(teamId: String): Bitmap? = if (teamId.isEmpty()) null else cache.get(teamId)
+
+    suspend fun load(context: Context, teamId: String): Bitmap? {
         if (teamId.isEmpty()) return null
         cache.get(teamId)?.let { return it }
-        return try {
-            val bmp = context.applicationContext.assets.open("logos_small/$teamId.png").use {
-                BitmapFactory.decodeStream(it)
+        val bmp = withContext(Dispatchers.IO) {
+            try {
+                context.applicationContext.assets.open("logos_small/$teamId.png").use {
+                    BitmapFactory.decodeStream(it)
+                }
+            } catch (_: Exception) {
+                null
             }
-            if (bmp != null) cache.put(teamId, bmp)
-            bmp
-        } catch (_: Exception) {
-            null
+        } ?: return null
+        cache.put(teamId, bmp)
+        return bmp
+    }
+}
+
+/** Decode a local image file off the main thread; returns null until it lands. */
+@Composable
+fun rememberFileBitmap(path: String): Bitmap? {
+    val file = path.removePrefix("file://")
+    val bmp by produceState<Bitmap?>(initialValue = null, file) {
+        value = null
+        if (file.isNotEmpty()) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(file) }.getOrNull()
+            }
         }
     }
+    return bmp
 }
 
 @Composable
 fun Logo(id: String, size: Dp, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val bmp = remember(id) { TeamLogos.load(ctx, id) }
-    if (bmp != null) {
+    val bmp by produceState<Bitmap?>(initialValue = TeamLogos.peek(id), id, ctx) {
+        value = TeamLogos.peek(id)
+        value = TeamLogos.load(ctx, id)
+    }
+    val logo = bmp
+    if (logo != null) {
         Image(
-            bitmap = bmp.asImageBitmap(),
+            bitmap = logo.asImageBitmap(),
             contentDescription = null,
             modifier = modifier.size(size),
             contentScale = ContentScale.Fit,
@@ -170,21 +197,31 @@ fun Logo(id: String, size: Dp, modifier: Modifier = Modifier) {
 
 /** Decodes base64 `data:image/...` photo URIs bundled in the photo shards. */
 object PlayerPhotos {
-    private val cache = LruCache<String, Bitmap>(160)
+    // Photos are much larger than team crests; cap the decoded pixels at 12 MB.
+    private val cache = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
 
-    fun decode(dataUri: String): Bitmap? {
+    fun peek(dataUri: String): Bitmap? {
+        if (!dataUri.startsWith("data:image")) return null
+        return cache.get(dataUri)
+    }
+
+    suspend fun decode(dataUri: String): Bitmap? {
         if (!dataUri.startsWith("data:image")) return null
         cache.get(dataUri)?.let { return it }
         val idx = dataUri.indexOf("base64,")
         if (idx < 0) return null
-        return try {
-            val bytes = android.util.Base64.decode(dataUri.substring(idx + 7), android.util.Base64.DEFAULT)
-            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            if (bmp != null) cache.put(dataUri, bmp)
-            bmp
-        } catch (_: Exception) {
-            null
-        }
+        val bmp = withContext(Dispatchers.Default) {
+            try {
+                val bytes = android.util.Base64.decode(dataUri.substring(idx + 7), android.util.Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } catch (_: Exception) {
+                null
+            }
+        } ?: return null
+        cache.put(dataUri, bmp)
+        return bmp
     }
 }
 
@@ -204,23 +241,29 @@ fun PlayerPhoto(
     val shape = CircleShape
     val base = modifier.size(size).clip(shape)
     val withBorder = if (borderColor != Color.Transparent) base.border(1.5.dp, borderColor, shape) else base
-    if (url.isNotEmpty()) {
-        val bmp = remember(url) { if (url.startsWith("data:")) PlayerPhotos.decode(url) else null }
-        if (bmp != null) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = withBorder,
-            )
-        } else {
-            AsyncImage(
-                model = url,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = withBorder,
-            )
-        }
+    val isData = url.startsWith("data:")
+    val bmp by produceState<Bitmap?>(
+        initialValue = if (isData) PlayerPhotos.peek(url) else null,
+        url,
+    ) {
+        value = if (isData) PlayerPhotos.peek(url) else null
+        if (isData) value = PlayerPhotos.decode(url)
+    }
+    val photo = bmp
+    if (photo != null) {
+        Image(
+            bitmap = photo.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = withBorder,
+        )
+    } else if (url.isNotEmpty() && !isData) {
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = withBorder,
+        )
     } else {
         Box(withBorder.background(initialBg), contentAlignment = Alignment.Center) {
             Text(

@@ -203,6 +203,9 @@ class AppStore private constructor() {
     private var timelineLoading = false
     private var slimData = false
     private val photoLoadedShards = HashSet<Int>()
+    private val photoPendingShards = HashSet<Int>()
+    private val monthsPending = HashSet<String>()
+    private var wallAccentGeneration = 0
 
     private var customCache: com.fctools.matchdaysiu.common.McPalette? = null
     private var customCacheKey = ""
@@ -241,9 +244,11 @@ class AppStore private constructor() {
                 slimData = true
                 loadedMonths.clear()
                 loadedMonths.putAll(loaded.initialLoaded)
+                monthsPending.clear()
                 monthMatches = loaded.initialMonthMatches
                 timelineData = null
                 photoLoadedShards.clear()
+                photoPendingShards.clear()
                 photos = emptyMap()
                 liveMatches = emptyMap()
                 liveStandings = emptyMap()
@@ -404,48 +409,65 @@ class AppStore private constructor() {
 
     fun monthsLoaded(): Int = loadedMonths.size
 
-    fun ensureMonths(list: List<String>): Int {
-        if (!slimData) return monthMatches.size
-        val c = ctx ?: return 0
-        var added = 0
-        var current = monthMatches
-        for (month in list) {
-            if (loadedMonths[month] == true || snapshot.month_counts?.containsKey(month) != true) continue
-            try {
-                val rows = DataRepository.readMonth(c, month)
-                current = current + rows
+    /**
+     * Load extra month files off the main thread. Parsing several months of JSON is
+     * far too heavy for a click handler; callers may spam this while a load is in
+     * flight, so `monthsPending` both deduplicates work and reserves the month.
+     */
+    fun ensureMonths(list: List<String>) {
+        if (!slimData) return
+        val c = ctx ?: return
+        val counts = snapshot.month_counts ?: return
+        val todo = list.filter {
+            loadedMonths[it] != true && counts.containsKey(it) && !monthsPending.contains(it)
+        }.distinct()
+        if (todo.isEmpty()) return
+        monthsPending.addAll(todo)
+        scope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                ArrayList<Pair<String, List<McMatch>>>().apply {
+                    for (month in todo) {
+                        try {
+                            add(month to DataRepository.readMonth(c, month))
+                        } catch (_: Exception) {
+                            // ignore a broken month; it stays loadable for a retry
+                        }
+                    }
+                }
+            }
+            monthsPending.removeAll(todo.toSet())
+            if (parsed.isEmpty()) return@launch
+            // Back on the main thread: merge into whatever has landed meanwhile.
+            var added = 0
+            var current = monthMatches
+            for ((month, rows) in parsed) {
+                if (loadedMonths[month] == true) continue
                 loadedMonths[month] = true
+                current = current + rows
                 added += rows.size
-            } catch (e: Exception) {
-                // ignore
+            }
+            if (added > 0) {
+                monthMatches = current.sortedBy { it.start_utc ?: "" }
+                invalidateMatches()
+                recomputeHome()
+                monthsVersion += 1
             }
         }
-        if (added > 0) {
-            monthMatches = current.sortedBy { it.start_utc ?: "" }
-            invalidateMatches()
-            recomputeHome()
-            monthsVersion += 1
-        }
-        return added
     }
 
     fun ensureAllMonths() {
         if (!slimData) return
-        val all = months()
-        if (monthsLoaded() >= all.size) return
-        ensureMonths(all)
+        ensureMonths(months())
     }
 
-    fun ensureNextMonth(): Boolean {
-        if (!slimData) return false
+    fun ensureNextMonth() {
+        if (!slimData) return
         val all = months()
         val current = monthKeyOf(LocalDate.now())
-        val forward = all.filter { it > current && loadedMonths[it] != true }
-        if (forward.isNotEmpty()) return ensureMonths(listOf(forward[0])) > 0
-        for (m in all) {
-            if (loadedMonths[m] != true) return ensureMonths(listOf(m)) > 0
-        }
-        return false
+        val next = all.firstOrNull {
+            it > current && loadedMonths[it] != true && !monthsPending.contains(it)
+        } ?: all.firstOrNull { loadedMonths[it] != true && !monthsPending.contains(it) }
+        if (next != null) ensureMonths(listOf(next))
     }
 
     fun timelineOf(m: McMatch): List<McEvent> {
@@ -461,13 +483,18 @@ class AppStore private constructor() {
         if (timelineData != null || timelineLoading) return
         val c = ctx ?: return
         timelineLoading = true
-        try {
-            timelineData = DataRepository.readTimelines(c)
-        } catch (e: Exception) {
-            timelineData = emptyMap()
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                try {
+                    DataRepository.readTimelines(c)
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+            }
+            timelineData = loaded
+            timelineLoading = false
+            monthsVersion += 1
         }
-        timelineLoading = false
-        monthsVersion += 1
     }
 
     private fun parseStamp(stamp: String): Long {
@@ -484,9 +511,9 @@ class AppStore private constructor() {
         }
     }
 
-    private fun loadLiveCache() {
+    private suspend fun loadLiveCache() {
         val c = ctx ?: return
-        val cache: McLiveCache = DataRepository.readLiveCache(c) ?: return
+        val cache: McLiveCache = withContext(Dispatchers.IO) { DataRepository.readLiveCache(c) } ?: return
         val cachedProvider = cache.provider ?: "espn"
         val same = cachedProvider == provider ||
             (cachedProvider == "espn" && provider == "espn_mirror") ||
@@ -499,11 +526,11 @@ class AppStore private constructor() {
     }
 
     fun loadPhotos() {
-        for (b in 0 until 16) ensurePhotoShard(b)
+        requestPhotoShards((0 until 16).toList())
     }
 
     fun prefetchPhotos(ids: List<String>) {
-        for (id in ids) ensurePhotoShard(photoBucket(id))
+        requestPhotoShards(ids.map { photoBucket(it) }.distinct())
     }
 
     private fun photoBucket(id: String): Int {
@@ -517,15 +544,35 @@ class AppStore private constructor() {
         return sum % 16
     }
 
-    private fun ensurePhotoShard(bucket: Int) {
+    /** Decode the base64 photo shards off the main thread; dedupe per bucket. */
+    private fun requestPhotoShards(buckets: List<Int>) {
         val c = ctx ?: return
-        if (photoLoadedShards.contains(bucket)) return
-        photoLoadedShards.add(bucket)
-        try {
-            val part = DataRepository.readPhotosShard(c, bucket)
-            photos = photos + part
-        } catch (e: Exception) {
-            photoLoadedShards.remove(bucket)
+        val todo = buckets.filter {
+            !photoLoadedShards.contains(it) && !photoPendingShards.contains(it)
+        }.distinct()
+        if (todo.isEmpty()) return
+        photoPendingShards.addAll(todo)
+        scope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                ArrayList<Pair<Int, Map<String, String>>>().apply {
+                    for (bucket in todo) {
+                        try {
+                            add(bucket to DataRepository.readPhotosShard(c, bucket))
+                        } catch (_: Exception) {
+                            // ignore; the bucket remains eligible for a retry
+                        }
+                    }
+                }
+            }
+            photoPendingShards.removeAll(todo.toSet())
+            if (parsed.isEmpty()) return@launch
+            var merged: HashMap<String, String>? = null
+            for ((bucket, part) in parsed) {
+                if (!photoLoadedShards.add(bucket)) continue
+                if (merged == null) merged = HashMap(part) else merged.putAll(part)
+            }
+            val add = merged ?: return@launch
+            photos = photos + add
         }
     }
 
@@ -1505,52 +1552,60 @@ class AppStore private constructor() {
     }
 
     fun refreshWallAccent(uri: String) {
+        val generation = ++wallAccentGeneration
         if (uri.isEmpty()) {
             applyWallAccent("#0A59F7")
             return
         }
         val path = uri.replace("file://", "")
-        try {
-            val bounds = BitmapFactory.Options()
-            bounds.inJustDecodeBounds = true
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= 24 && bounds.outHeight / (sample * 2) >= 24) sample *= 2
-            val opts = BitmapFactory.Options()
-            opts.inSampleSize = sample
-            val bmp = BitmapFactory.decodeFile(path, opts) ?: return
-            val w = bmp.width
-            val h = bmp.height
-            if (w <= 0 || h <= 0) {
-                bmp.recycle()
-                return
-            }
-            // Average over a 24x24 grid of sampled pixels (no full-size copy needed).
-            var r = 0.0
-            var g = 0.0
-            var b = 0.0
-            var count = 0
-            val stepX = max(1, w / 24)
-            val stepY = max(1, h / 24)
-            var y = 0
-            while (y < h) {
-                var x = 0
-                while (x < w) {
-                    val px = bmp.getPixel(x, y)
-                    r += (px shr 16) and 0xFF
-                    g += (px shr 8) and 0xFF
-                    b += px and 0xFF
-                    count += 1
-                    x += stepX
+        scope.launch {
+            val accent = withContext(Dispatchers.IO) {
+                try {
+                    val bounds = BitmapFactory.Options()
+                    bounds.inJustDecodeBounds = true
+                    BitmapFactory.decodeFile(path, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+                    var sample = 1
+                    while (bounds.outWidth / (sample * 2) >= 24 && bounds.outHeight / (sample * 2) >= 24) sample *= 2
+                    val opts = BitmapFactory.Options()
+                    opts.inSampleSize = sample
+                    val bmp = BitmapFactory.decodeFile(path, opts) ?: return@withContext null
+                    val w = bmp.width
+                    val h = bmp.height
+                    if (w <= 0 || h <= 0) {
+                        bmp.recycle()
+                        return@withContext null
+                    }
+                    // Average over a 24x24 grid of sampled pixels (no full-size copy needed).
+                    var r = 0.0
+                    var g = 0.0
+                    var b = 0.0
+                    var count = 0
+                    val stepX = max(1, w / 24)
+                    val stepY = max(1, h / 24)
+                    var y = 0
+                    while (y < h) {
+                        var x = 0
+                        while (x < w) {
+                            val px = bmp.getPixel(x, y)
+                            r += (px shr 16) and 0xFF
+                            g += (px shr 8) and 0xFF
+                            b += px and 0xFF
+                            count += 1
+                            x += stepX
+                        }
+                        y += stepY
+                    }
+                    bmp.recycle()
+                    if (count == 0) return@withContext null
+                    prettyAccent(r / count, g / count, b / count)
+                } catch (_: Exception) {
+                    // sampling failed; keep current accent
+                    null
                 }
-                y += stepY
             }
-            bmp.recycle()
-            if (count == 0) return
-            applyWallAccent(prettyAccent(r / count, g / count, b / count))
-        } catch (e: Exception) {
-            // sampling failed; keep current accent
+            // Ignore a late sample if the user picked another wallpaper meanwhile.
+            if (generation == wallAccentGeneration && accent != null) applyWallAccent(accent)
         }
     }
 

@@ -29,7 +29,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             // Side-load release: sign with the debug keystore so the APK is installable on any device.
             // (Not for Play Store distribution; replace with a private release keystore for that.)
             signingConfig = signingConfigs.getByName("release")
@@ -66,6 +67,12 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
+}
+
+composeCompiler {
+    // The Compose group-mapping jar is not in the offline Gradle cache. Keep R8 on;
+    // the optional Compose-to-R8 mapping enrichment can be disabled without losing minification.
+    includeComposeMappingFile.set(false)
 }
 
 dependencies {
