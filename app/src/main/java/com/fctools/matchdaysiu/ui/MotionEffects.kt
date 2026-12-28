@@ -230,28 +230,39 @@ fun ElasticSwitch(
         animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow),
         label = "elasticSwitchThumb",
     )
+    // Outer 58×48dp is the touch area; the visual track is a separate 34dp-high
+    // fully-rounded pill (RoundedCornerShape(17.dp) = height / 2), so it keeps
+    // pill ends even during the spring thumb overshoot.
     Box(
         modifier = modifier
-            .clip(CircleShape)
+            .width(58.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
-            .minimumInteractiveComponentSize()
-            .width(58.dp)
-            .height(34.dp)
-            .background(track)
-            .padding(4.dp),
+            .padding(vertical = 7.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .offset(x = thumb)
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(Color.White),
-        )
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(RoundedCornerShape(17.dp))
+                .background(track)
+                .padding(4.dp),
+        ) {
+            Box(
+                Modifier
+                    .offset(x = thumb)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+            )
+        }
     }
 }
 
