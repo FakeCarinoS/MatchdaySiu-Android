@@ -40,6 +40,16 @@
             <data android:scheme="matchdaysiu" android:host="stream" />
         </intent-filter>
         <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="matchdaysiu" android:host="tab" />
+            <data android:scheme="matchdaysiu" android:host="explore" />
+            <data android:scheme="matchdaysiu" android:host="player" />
+            <data android:scheme="matchdaysiu" android:host="club" />
+            <data android:scheme="matchdaysiu" android:host="coach" />
+        </intent-filter>
+        <intent-filter>
             <action android:name="android.intent.action.SEND" />
             <category android:name="android.intent.category.DEFAULT" />
             <data android:mimeType="text/plain" />

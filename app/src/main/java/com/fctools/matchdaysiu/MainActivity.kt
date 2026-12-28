@@ -100,6 +100,23 @@ class MainActivity : ComponentActivity() {
             return
         }
         val data = intent.data ?: return
+        // Explore deep links: matchdaysiu://player?id=.. / club / coach / explore?kind=players&id=..
+        if (data.host == "explore" || data.host == "player" || data.host == "club" || data.host == "coach") {
+            var kind = if (data.host == "explore") (data.getQueryParameter("kind") ?: "") else data.host
+            kind = when (kind) {
+                "players" -> "player"
+                "clubs" -> "club"
+                "coaches" -> "coach"
+                else -> kind
+            }
+            val id = data.getQueryParameter("id") ?: ""
+            if ((kind == "player" || kind == "club" || kind == "coach") && id.isNotEmpty()) {
+                s.pendingExploreKind = kind
+                s.pendingExploreId = id
+                s.module = "explore"
+            }
+            return
+        }
         when (data.host) {
             "match" -> {
                 val id = data.lastPathSegment ?: return

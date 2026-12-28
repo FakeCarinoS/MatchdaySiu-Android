@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.InsertChart
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -288,6 +289,7 @@ fun moduleIcon(key: String, filled: Boolean): ImageVector = when (key) {
     "teamdata" -> if (filled) Icons.Filled.InsertChart else Icons.Outlined.InsertChart
     "club" -> if (filled) Icons.Filled.EmojiEvents else Icons.Outlined.EmojiEvents
     "news" -> if (filled) Icons.Filled.RssFeed else Icons.Outlined.RssFeed
+    "explore" -> if (filled) Icons.Filled.Search else Icons.Outlined.Search
     else -> if (filled) Icons.Filled.Person else Icons.Outlined.Person
 }
 

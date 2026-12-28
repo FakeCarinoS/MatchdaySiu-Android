@@ -199,6 +199,23 @@ object NameCatalog {
         if (words.size > 1 && words.last().length > 1) return words.last()
         return full
     }
+
+    fun coachNameFrom(id: String, fallback: String, zhNames: McZhNamesFile, isZh: Boolean): String {
+        if (!isZh || fallback.isEmpty()) return fallback
+        val byId = (zhNames.coaches ?: emptyMap())[id]
+        if (!byId.isNullOrEmpty()) return byId
+        val byName = (zhNames.coaches ?: emptyMap())[nameKey(fallback)]
+        return if (byName.isNullOrEmpty()) fallback else byName
+    }
+
+    fun clubNameFrom(raw: String, zhNames: McZhNamesFile, isZh: Boolean): String {
+        if (!isZh || raw.isEmpty()) return raw
+        val key = nameKey(raw)
+        val hit = (zhNames.clubs ?: emptyMap())[key]
+        if (!hit.isNullOrEmpty()) return hit
+        val alias = (zhNames.aliases ?: emptyMap())[key]
+        return alias ?: raw
+    }
 }
 
 /** Persisted custom display-name override for one player (addressable by id and/or normalized alias). */

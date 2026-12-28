@@ -379,6 +379,8 @@ data class McNamesFile(
 data class McZhNamesFile(
     var players: Map<String, String>? = null,
     var aliases: Map<String, String>? = null,
+    var coaches: Map<String, String>? = null,
+    var clubs: Map<String, String>? = null,
 )
 
 data class McLiveCache(

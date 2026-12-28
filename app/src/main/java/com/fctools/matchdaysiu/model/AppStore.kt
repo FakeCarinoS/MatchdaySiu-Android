@@ -19,12 +19,17 @@ import com.fctools.matchdaysiu.common.tintedPalette
 import com.fctools.matchdaysiu.common.wallPalette
 import com.fctools.matchdaysiu.common.withAlpha
 import com.fctools.matchdaysiu.data.DataRepository
+import com.fctools.matchdaysiu.data.*
 import com.fctools.matchdaysiu.data.McCacheEntry
 import com.fctools.matchdaysiu.data.McCardEntry
 import com.fctools.matchdaysiu.data.McCustomNameOverrides
 import com.fctools.matchdaysiu.data.McCustomNameView
 import com.fctools.matchdaysiu.data.McClubFile
 import com.fctools.matchdaysiu.data.McClubTeam
+import com.fctools.matchdaysiu.data.McExploreClub
+import com.fctools.matchdaysiu.data.McExploreCoach
+import com.fctools.matchdaysiu.data.McExplorePlayer
+import com.fctools.matchdaysiu.data.McExploreRecent
 import com.fctools.matchdaysiu.data.McEvent
 import com.fctools.matchdaysiu.data.McLiveCache
 import com.fctools.matchdaysiu.data.McMarketFile
@@ -69,7 +74,7 @@ import kotlin.math.roundToInt
 
 const val HOME_CARDS_KEY = "homeCards"
 val HOME_CARDS: List<String> = listOf("next", "last", "standing", "scorers", "squad", "quick")
-val MODULES: List<String> = listOf("home", "fixtures", "standings", "squad", "teamdata", "club", "news", "settings")
+val MODULES: List<String> = listOf("home", "fixtures", "standings", "squad", "teamdata", "club", "news", "explore", "settings")
 const val DOCK_MIN = 2
 const val DOCK_MAX = 5
 
@@ -148,6 +153,8 @@ class AppStore private constructor() {
     var avatarPreset by mutableStateOf("")
     var quickHidden by mutableStateOf<List<String>>(emptyList())
     var pendingMatchId by mutableStateOf("")
+    var pendingExploreKind by mutableStateOf("")
+    var pendingExploreId by mutableStateOf("")
     var settingsPage by mutableStateOf("")
     var overlayDepth by mutableStateOf(0)
     var wallAccent by mutableStateOf("#0A59F7")
@@ -156,6 +163,9 @@ class AppStore private constructor() {
     var followIds by mutableStateOf<List<String>>(emptyList())
     var favMatches by mutableStateOf<List<String>>(emptyList())
     var favNews by mutableStateOf<List<String>>(emptyList())
+    var favPlayers by mutableStateOf<List<String>>(emptyList())
+    var favCoaches by mutableStateOf<List<String>>(emptyList())
+    var recentViews by mutableStateOf<List<String>>(emptyList())
     var liveAt by mutableStateOf("")
     var liveAtMs by mutableStateOf(0L)
     var liveNote by mutableStateOf("")
@@ -206,6 +216,11 @@ class AppStore private constructor() {
     private val photoPendingShards = HashSet<Int>()
     private val monthsPending = HashSet<String>()
     private var wallAccentGeneration = 0
+    private var exploreCacheKey = ""
+    private var explorePlayerList: List<McExplorePlayer> = emptyList()
+    private var exploreCoachList: List<McExploreCoach> = emptyList()
+    private var exploreClubList: List<McExploreClub> = emptyList()
+    private val noCustomNames = McCustomNameOverrides()
 
     private var customCache: com.fctools.matchdaysiu.common.McPalette? = null
     private var customCacheKey = ""
@@ -925,6 +940,11 @@ class AppStore private constructor() {
     fun playerShort(id: String, fallback: String): String =
         NameCatalog.playerShortFrom(id, fallback, customNames, names, zhNames, lang == "zh")
 
+    fun coachName(id: String, fallback: String): String =
+        NameCatalog.coachNameFrom(id, fallback, zhNames, lang == "zh")
+
+    fun clubName(raw: String): String = NameCatalog.clubNameFrom(raw, zhNames, lang == "zh")
+
     fun canonicalName(text: String): String =
         NameCatalog.canonicalNameFrom(text, customNames, names, zhNames, lang == "zh")
 
@@ -949,6 +969,236 @@ class AppStore private constructor() {
 
     fun customNameFor(id: String, fallback: String): String =
         NameCatalog.customNameFor(customNames, id, fallback)
+
+    // ---------- explore ----------
+    fun isFavPlayer(id: String): Boolean = id.isNotEmpty() && favPlayers.contains(id)
+
+    fun toggleFavPlayer(id: String) {
+        if (id.isEmpty()) return
+        val list = favPlayers.toMutableList()
+        val at = list.indexOf(id)
+        if (at >= 0) list.removeAt(at) else list.add(id)
+        favPlayers = list
+        saveSettings()
+    }
+
+    fun isFavCoach(id: String): Boolean = id.isNotEmpty() && favCoaches.contains(id)
+
+    fun toggleFavCoach(id: String) {
+        if (id.isEmpty()) return
+        val list = favCoaches.toMutableList()
+        val at = list.indexOf(id)
+        if (at >= 0) list.removeAt(at) else list.add(id)
+        favCoaches = list
+        saveSettings()
+    }
+
+    fun clubFollowed(id: String): Boolean = id.isNotEmpty() && (id == homeId || followIds.contains(id))
+
+    fun toggleClubFollow(id: String) {
+        if (id.isEmpty() || id == homeId) return
+        followToggle(id)
+    }
+
+    fun pushRecent(kind: String, id: String) {
+        if (kind.isEmpty() || id.isEmpty()) return
+        val key = "$kind:$id"
+        val list = ArrayList<String>()
+        list.add(key)
+        for (item in recentViews) {
+            if (list.size >= 12) break
+            if (item != key) list.add(item)
+        }
+        recentViews = list
+        saveSettings()
+    }
+
+    fun recentItems(): List<McExploreRecent> {
+        val out = ArrayList<McExploreRecent>()
+        for (key in recentViews) {
+            val at = key.indexOf(':')
+            if (at <= 0 || at >= key.length - 1) continue
+            out.add(McExploreRecent(key.substring(0, at), key.substring(at + 1)))
+        }
+        return out
+    }
+
+    fun clearPendingExplore() {
+        pendingExploreKind = ""
+        pendingExploreId = ""
+    }
+
+    fun explorePlayers(): List<McExplorePlayer> {
+        ensureExplore()
+        return explorePlayerList
+    }
+
+    fun exploreCoaches(): List<McExploreCoach> {
+        ensureExplore()
+        return exploreCoachList
+    }
+
+    fun exploreClubs(): List<McExploreClub> {
+        ensureExplore()
+        return exploreClubList
+    }
+
+    private fun explorePositionGroup(raw: String): String {
+        val value = raw.lowercase()
+        if (value.contains("goalkeeper") || value == "g") return "gk"
+        if (value.contains("midfield")) return "mf"
+        if (value.contains("back") || value.contains("defender") || value.contains("sweeper")) return "df"
+        if (value.contains("forward") || value.contains("winger") || value.contains("striker") ||
+            value.contains("attacker")
+        ) return "fw"
+        return ""
+    }
+
+    private fun ensureExplore() {
+        val key = "$dataVersion|$lang|$customNames"
+        if (key == exploreCacheKey) return
+        exploreCacheKey = key
+        val isZh = lang == "zh"
+        val clubIdByName = HashMap<String, String>()
+        val marketClubs = market.clubs ?: emptyMap()
+        for ((id, mc) in marketClubs) {
+            val name = mc.name ?: ""
+            if (name.isNotEmpty()) clubIdByName[NameCatalog.nameKey(name)] = id
+        }
+        val clubTeams = clubs.teams ?: emptyMap()
+        for ((id, clubTeam) in clubTeams) {
+            val profile = clubTeam.profile ?: McClubProfile()
+            val names = listOf(profile.name ?: "", profile.official_name ?: "", profile.short_name ?: "")
+            for (name in names) {
+                if (name.isNotEmpty()) clubIdByName[NameCatalog.nameKey(name)] = id
+            }
+        }
+        val squadsTeams = squads.teams ?: emptyMap()
+        val starterById = HashMap<String, McPlayer>()
+        val starterTeam = HashMap<String, String>()
+        for ((teamId, team) in squadsTeams) {
+            for (player in team.common_starters ?: emptyList()) {
+                val pid = player.id ?: ""
+                if (pid.isNotEmpty() && !starterById.containsKey(pid)) {
+                    starterById[pid] = player
+                    starterTeam[pid] = teamId
+                }
+            }
+        }
+        val clubDtos = ArrayList<McExploreClub>()
+        val clubById = HashMap<String, McExploreClub>()
+        for ((id, clubTeam) in clubTeams) {
+            val profile = clubTeam.profile ?: McClubProfile()
+            val ref = team(id)
+            val mc = marketClubs[id]
+            val marketName = mc?.name ?: ""
+            val raw = (profile.name ?: "").let { if (it.isNotEmpty()) it else marketName }
+            val display = if (ref != null) teamLabel(ref)
+            else NameCatalog.clubNameFrom(clubTeam.name ?: raw, zhNames, isZh)
+            val dto = McExploreClub(
+                id = id,
+                name = display,
+                rawName = raw,
+                officialName = profile.official_name ?: raw,
+                league = ref?.league ?: squadsTeams[id]?.league ?: "",
+                city = profile.city ?: "",
+                country = profile.country ?: "",
+                stadium = profile.stadium ?: "",
+                marketValue = profile.market_value ?: 0.0,
+                avgAge = profile.squad?.averageAge ?: 0.0,
+                squadSize = profile.squad?.size ?: 0,
+                logo = logoPath(id),
+            )
+            clubDtos.add(dto)
+            clubById[id] = dto
+        }
+        clubDtos.sortByDescending { it.marketValue }
+        val marketPlayers = market.players ?: emptyMap()
+        val playerDtos = ArrayList<McExplorePlayer>()
+        for ((pid, mp) in marketPlayers) {
+            val sp = starterById[pid]
+            val marketName = mp.tm_name ?: ""
+            val raw = if (marketName.isNotEmpty()) marketName else (sp?.name ?: pid)
+            val clubRaw = mp.tm_club ?: ""
+            var clubId = clubIdByName[NameCatalog.nameKey(clubRaw)] ?: ""
+            if (clubId.isEmpty()) clubId = starterTeam[pid] ?: ""
+            val clubDto = clubById[clubId]
+            val clubDisplay = clubDto?.name ?: NameCatalog.clubNameFrom(clubRaw, zhNames, isZh)
+            val display = playerName(pid, raw)
+            val enName = NameCatalog.playerNameFrom(pid, raw, noCustomNames, names, zhNames, false)
+            val zhName = NameCatalog.playerNameFrom(pid, raw, noCustomNames, names, zhNames, true)
+            val subName = if (isZh) {
+                if (enName != display) enName else ""
+            } else {
+                if (zhName != display) zhName else ""
+            }
+            val marketPos = mp.tm_position ?: ""
+            val position = if (marketPos.isNotEmpty()) marketPos else (sp?.position_name ?: sp?.slot_name ?: "")
+            val ref = if (clubId.isNotEmpty()) team(clubId) else null
+            playerDtos.add(
+                McExplorePlayer(
+                    id = pid,
+                    rawName = raw,
+                    name = display,
+                    subName = subName,
+                    clubId = clubId,
+                    clubName = clubDisplay,
+                    league = ref?.league ?: squadsTeams[clubId]?.league ?: "",
+                    position = position,
+                    positionGroup = explorePositionGroup(position),
+                    value = mp.value ?: 0.0,
+                    image = mp.image ?: "",
+                    photoId = sp?.photo_id ?: "",
+                    hasSeason = sp != null,
+                    jersey = sp?.jersey ?: "",
+                    age = sp?.age ?: 0,
+                    foot = sp?.foot ?: "",
+                    appearances = sp?.appearances ?: 0,
+                    goals = sp?.goals ?: 0,
+                    assists = sp?.assists ?: 0,
+                    starts = sp?.starts ?: 0,
+                    slotName = sp?.slot_name ?: "",
+                )
+            )
+        }
+        playerDtos.sortByDescending { it.value }
+        val coachDtos = ArrayList<McExploreCoach>()
+        val seenCoaches = HashSet<String>()
+        for ((cid, clubTeam) in clubTeams) {
+            val profile = clubTeam.profile ?: McClubProfile()
+            val coach = profile.coach ?: continue
+            val coachId = coach.id ?: ""
+            val raw = coach.name ?: ""
+            if (coachId.isEmpty() || raw.isEmpty() || seenCoaches.contains(coachId)) continue
+            seenCoaches.add(coachId)
+            val display = coachName(coachId, raw)
+            val zhCoach = NameCatalog.coachNameFrom(coachId, raw, zhNames, true)
+            val subName = if (isZh) {
+                if (raw != display) raw else ""
+            } else {
+                if (zhCoach != display) zhCoach else ""
+            }
+            val clubDto = clubById[cid]
+            val ref = team(cid)
+            coachDtos.add(
+                McExploreCoach(
+                    id = coachId,
+                    rawName = raw,
+                    name = display,
+                    subName = subName,
+                    clubId = cid,
+                    clubName = clubDto?.name ?: displayName(cid),
+                    league = ref?.league ?: squadsTeams[cid]?.league ?: "",
+                    since = coach.since ?: "",
+                    clubValue = profile.market_value ?: 0.0,
+                )
+            )
+        }
+        coachDtos.sortWith(compareByDescending<McExploreCoach> { it.clubValue }.thenBy { it.name })
+        exploreClubList = clubDtos
+        explorePlayerList = playerDtos
+        exploreCoachList = coachDtos
+    }
 
     private fun loadCustomNames() {
         val p = prefs ?: return
@@ -1102,6 +1352,9 @@ class AppStore private constructor() {
                 followIds = splitList(asStr(map["follow"], ""))
                 favMatches = splitList(asStr(map["favMatches"], ""))
                 favNews = splitList(asStr(map["favNews"], ""))
+                favPlayers = splitList(asStr(map["favPlayers"], ""))
+                favCoaches = splitList(asStr(map["favCoaches"], ""))
+                recentViews = splitList(asStr(map["recentViews"], ""))
                 notifyMatch = asBool(map["notifyMatch"], true)
                 notifyScore = asBool(map["notifyScore"], true)
                 notifyNews = asBool(map["notifyNews"], false)
@@ -1166,6 +1419,9 @@ class AppStore private constructor() {
         map["follow"] = followIds.joinToString("|")
         map["favMatches"] = favMatches.joinToString("|")
         map["favNews"] = favNews.joinToString("|")
+        map["favPlayers"] = favPlayers.joinToString("|")
+        map["favCoaches"] = favCoaches.joinToString("|")
+        map["recentViews"] = recentViews.joinToString("|")
         map["notifyMatch"] = notifyMatch
         map["notifyScore"] = notifyScore
         map["notifyNews"] = notifyNews
@@ -1338,7 +1594,7 @@ class AppStore private constructor() {
         saveSettings()
     }
 
-    fun quickKeys(): List<String> = listOf("fixtures", "standings", "squad", "teamdata", "club", "news", "settings")
+    fun quickKeys(): List<String> = listOf("explore", "fixtures", "standings", "squad", "teamdata", "club", "news", "settings")
 
     fun quickVisible(): List<String> = quickKeys().filter { !quickHidden.contains(it) }
 
@@ -1523,6 +1779,9 @@ class AppStore private constructor() {
         followIds = emptyList()
         favMatches = emptyList()
         favNews = emptyList()
+        favPlayers = emptyList()
+        favCoaches = emptyList()
+        recentViews = emptyList()
         nickname = ""
         avatarUri = ""
         avatarPreset = ""
@@ -1541,6 +1800,7 @@ class AppStore private constructor() {
         pendingStreamUrl = ""
         pendingStreamTitle = ""
         stopStream()
+        clearPendingExplore()
         liveNews = emptyList()
         loadNews()
         flushSettings()

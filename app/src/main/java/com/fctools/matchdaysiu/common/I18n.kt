@@ -27,6 +27,7 @@ fun moduleLabel(key: String): String = when (key) {
     "teamdata" -> t("主队数据", "Team data")
     "club" -> t("主队信息", "Club")
     "news" -> t("主队动态", "News")
+    "explore" -> t("探索", "Explore")
     else -> t("我的", "Me")
 }
 
@@ -38,6 +39,7 @@ fun moduleShort(key: String): String = when (key) {
     "teamdata" -> t("数据", "Stats")
     "club" -> t("主队", "Club")
     "news" -> t("动态", "News")
+    "explore" -> t("探索", "Explore")
     else -> t("我的", "Me")
 }
 

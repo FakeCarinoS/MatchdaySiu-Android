@@ -586,6 +586,7 @@ private fun PageHost() {
             "teamdata" -> TeamDataPage()
             "club" -> ClubPage()
             "news" -> NewsPage()
+            "explore" -> ExplorePage()
             else -> ProfilePage()
         }
     }
