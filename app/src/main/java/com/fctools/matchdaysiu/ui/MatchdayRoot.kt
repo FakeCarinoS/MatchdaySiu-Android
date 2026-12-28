@@ -136,6 +136,11 @@ fun MatchdayRoot() {
     if (s.playingStreamUrl.isNotEmpty()) {
         StreamPlayerOverlay()
     }
+
+    // Temporary candidate motion gallery (opened from Me -> Motion lab); not wired into production UI.
+    if (s.motionLabOpen) {
+        MotionLabPage(onClose = { s.motionLabOpen = false })
+    }
 }
 
 // ---------------------------------------------------------------------------

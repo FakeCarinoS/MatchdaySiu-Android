@@ -178,6 +178,7 @@ class AppStore private constructor() {
     var exploreVisibleCount by mutableStateOf(30)
     var exploreScrollIndex: Int = 0
     var exploreScrollOffset: Int = 0
+    var motionLabOpen by mutableStateOf(false)
     var liveAt by mutableStateOf("")
     var liveAtMs by mutableStateOf(0L)
     var liveNote by mutableStateOf("")
@@ -1825,6 +1826,7 @@ class AppStore private constructor() {
         exploreVisibleCount = 30
         exploreScrollIndex = 0
         exploreScrollOffset = 0
+        motionLabOpen = false
         nickname = ""
         avatarUri = ""
         avatarPreset = ""

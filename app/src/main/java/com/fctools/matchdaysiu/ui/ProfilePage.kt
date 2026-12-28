@@ -318,7 +318,11 @@ fun ProfilePage() {
                 onRemoveNews = { item, index -> s.favNewsToggle(item.id ?: index.toString()) },
             )
 
-            ProfileMenuSection(onNavigate = { openSettings(it) }, onStreams = { streamSheetOpen = true })
+            ProfileMenuSection(
+                onNavigate = { openSettings(it) },
+                onStreams = { streamSheetOpen = true },
+                onMotionLab = { s.motionLabOpen = true },
+            )
 
             Text(
                 t("数据为编译期快照，联网可更新", "Bundled snapshot, refreshable online"),
@@ -680,7 +684,7 @@ private fun ProfileFavSection(
 }
 
 @Composable
-private fun ProfileMenuSection(onNavigate: (String) -> Unit, onStreams: () -> Unit = {}) {
+private fun ProfileMenuSection(onNavigate: (String) -> Unit, onStreams: () -> Unit = {}, onMotionLab: () -> Unit = {}) {
     val s = AppStore.get()
     val p = s.themePalette()
     Column(
@@ -692,6 +696,7 @@ private fun ProfileMenuSection(onNavigate: (String) -> Unit, onStreams: () -> Un
         ProfileMenuRow("club", t("主队与背景", "Club & wallpaper"), t("壁纸、主队、光晕", "Wallpaper, club, glow")) { onNavigate("wallpaper") }
         ProfileMenuRow("teamdata", t("数据与缓存", "Data & cache"), t("缓存、导出、联网", "Cache, export, live")) { onNavigate("data") }
         ProfileMenuRow("news", t("通知与提醒", "Notifications"), t("开赛、比分、免打扰", "Kickoff, score, quiet")) { onNavigate("notify") }
+        ProfileMenuRow("explore", t("动效实验室（候选）", "Motion lab (candidates)"), t("试一试 · 挑几个再移植", "Try & pick motion ideas")) { onMotionLab() }
     }
 }
 
