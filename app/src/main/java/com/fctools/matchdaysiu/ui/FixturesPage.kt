@@ -740,7 +740,7 @@ private fun FixturesHeader(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(t("完整赛程日历", "Fixtures & calendar"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
                 Text(t("${s.totalMatches()} 场比赛 · 时间均为北京时间", "${s.totalMatches()} matches · Beijing time"), fontSize = 11.sp, color = colorOf(p.muted))
-                Text(s.dataStampText(), fontSize = 9.sp, color = colorOf(p.muted))
+                Text(s.dataStampText(), fontSize = 11.sp, color = colorOf(p.muted))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 McChip(t("列表", "List"), active = viewMode == "list", variant = "segment") { onViewMode("list") }
@@ -752,7 +752,7 @@ private fun FixturesHeader(
                         .clickableNoIndication(onExport)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
-                    Text(t("导出", ".ics"), fontSize = 10.sp, color = colorOf(p.accent))
+                    Text(t("导出", ".ics"), fontSize = 11.sp, color = colorOf(p.accent))
                 }
             }
         }
@@ -931,17 +931,17 @@ private fun FilterPanel(
                 Text("⏱", fontSize = 11.sp, color = colorOf(p.muted))
                 Text(
                     t("${stats.tbd} 场开球时间待定，不写入提醒", "${stats.tbd} games with TBD kickoff, no reminder"),
-                    fontSize = 10.sp, color = colorOf(p.muted), modifier = Modifier.weight(1f),
+                    fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.weight(1f),
                 )
                 Text(
-                    t("只看已确认", "Confirmed"), fontSize = 10.sp, color = colorOf(p.accent),
+                    t("只看已确认", "Confirmed"), fontSize = 11.sp, color = colorOf(p.accent),
                     modifier = Modifier.clickableNoIndication { onConfirmedOnly(true) },
                 )
             }
         }
         if (stats.win + stats.draw + stats.loss > 0) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(t("主队赛果", "Club results"), fontSize = 10.sp, color = colorOf(p.muted))
+                Text(t("主队赛果", "Club results"), fontSize = 11.sp, color = colorOf(p.muted))
                 LegendDot("#1C674D", "${t("胜", "W")} ${stats.win}", p.inkSoft)
                 LegendDot("#8A8F98", "${t("平", "D")} ${stats.draw}", p.inkSoft)
                 LegendDot("#C0392B", "${t("负", "L")} ${stats.loss}", p.inkSoft)
@@ -954,7 +954,7 @@ private fun FilterPanel(
 private fun LegendDot(colorHex: String, label: String, ink: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(colorOf(colorHex)))
-        Text(label, fontSize = 10.sp, color = colorOf(ink))
+        Text(label, fontSize = 11.sp, color = colorOf(ink))
     }
 }
 
@@ -997,7 +997,7 @@ private fun StickyFilterHost(
                                 .clickableNoIndication { onMonth(if (active) "" else key) }
                                 .padding(horizontal = 9.dp, vertical = 4.dp),
                         ) {
-                            Text(monthTitleOf(key), fontSize = 10.sp, color = if (active) Color.White else colorOf(p.inkSoft))
+                            Text(monthTitleOf(key), fontSize = 11.sp, color = if (active) Color.White else colorOf(p.inkSoft))
                         }
                     }
                 }
@@ -1056,7 +1056,7 @@ private fun HeroTeams(m: McMatch, s: AppStore, score: Boolean) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Logo(m.home?.id ?: "", 38.dp)
             Text(teamName(m.home), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(rankLine(s, m, m.home?.id ?: ""), fontSize = 9.sp, color = colorOf(p.muted))
+            Text(rankLine(s, m, m.home?.id ?: ""), fontSize = 11.sp, color = colorOf(p.muted))
         }
         Column(Modifier.width(56.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -1065,12 +1065,12 @@ private fun HeroTeams(m: McMatch, s: AppStore, score: Boolean) {
                 fontWeight = FontWeight.Bold,
                 color = colorOf(if (score) p.ink else p.muted),
             )
-            Text(m.time_cst ?: "", fontSize = 9.sp, color = colorOf(p.muted))
+            Text(m.time_cst ?: "", fontSize = 11.sp, color = colorOf(p.muted))
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Logo(m.away?.id ?: "", 38.dp)
             Text(teamName(m.away), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(rankLine(s, m, m.away?.id ?: ""), fontSize = 9.sp, color = colorOf(p.muted))
+            Text(rankLine(s, m, m.away?.id ?: ""), fontSize = 11.sp, color = colorOf(p.muted))
         }
     }
 }
@@ -1098,12 +1098,12 @@ private fun NextHeroCard(
             Box(
                 Modifier.clip(RoundedCornerShape(8.dp)).background(colorOf(withAlpha(p.accent, 0.14))).padding(horizontal = 7.dp, vertical = 3.dp),
             ) {
-                Text(compLabel(m.competition ?: ""), fontSize = 9.sp, color = colorOf(p.accent))
+                Text(compLabel(m.competition ?: ""), fontSize = 11.sp, color = colorOf(p.accent))
             }
         }
         Text(kickoffLine(m), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
         if (venueLine(m).isNotEmpty()) {
-            Text(venueLine(m), fontSize = 10.sp, color = colorOf(p.muted))
+            Text(venueLine(m), fontSize = 11.sp, color = colorOf(p.muted))
         }
         HeroTeams(m, s, score = false)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1143,13 +1143,13 @@ private fun LastHeroCard(m: McMatch, s: AppStore, onOpen: () -> Unit, onCopy: ()
             Box(
                 Modifier.clip(RoundedCornerShape(8.dp)).background(colorOf(p.chip)).padding(horizontal = 7.dp, vertical = 3.dp),
             ) {
-                Text(t("已结束", "Finished"), fontSize = 9.sp, color = colorOf(p.muted))
+                Text(t("已结束", "Finished"), fontSize = 11.sp, color = colorOf(p.muted))
             }
         }
         Text(kickoffLine(m), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colorOf(p.muted))
         HeroTeams(m, s, score = true)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(t("本赛季已无后续比赛", "No more matches this season"), fontSize = 10.sp, color = colorOf(p.muted), modifier = Modifier.weight(1f))
+            Text(t("本赛季已无后续比赛", "No more matches this season"), fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.weight(1f))
             McChip(t("复制", "Copy"), compact = true, onTap = onCopy)
         }
     }
@@ -1172,7 +1172,7 @@ private fun GroupHeader(group: McDateGroup) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(group.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.inkSoft), modifier = Modifier.weight(1f))
-        Text(t("${group.matches.size} 场", "${group.matches.size} games"), fontSize = 10.sp, color = colorOf(p.muted))
+        Text(t("${group.matches.size} 场", "${group.matches.size} games"), fontSize = 11.sp, color = colorOf(p.muted))
     }
 }
 
@@ -1217,7 +1217,7 @@ private fun MatchRow(
                         tint = colorOf(if (favored) "#E0B23C" else p.inkSoft),
                         modifier = Modifier.size(18.dp),
                     )
-                    Text(if (favored) t("已收藏", "Saved") else t("收藏", "Save"), fontSize = 8.sp, color = colorOf(p.muted))
+                    Text(if (favored) t("已收藏", "Saved") else t("收藏", "Save"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
             }
         }
@@ -1254,8 +1254,8 @@ private fun MatchRow(
             }
             Column(Modifier.width(52.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(m.time_cst ?: "--:--", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink))
-                Text(stateLabel, fontSize = 10.sp, color = colorOf(if (s.matchIsLive(m)) p.accent else p.muted))
-                Text(compLabel(m.competition ?: ""), fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1)
+                Text(stateLabel, fontSize = 11.sp, color = colorOf(if (s.matchIsLive(m)) p.accent else p.muted))
+                Text(compLabel(m.competition ?: ""), fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
             }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -1406,13 +1406,13 @@ private fun MonthCard(group: McMonthGroup, pickedDate: String, onPickDate: (Stri
             Text(
                 if (group.mineTotal > 0) t("${group.total} 场 · 主队 ${group.mineTotal} 场", "${group.total} games · ${group.mineTotal} for you")
                 else t("${group.total} 场", "${group.total} games"),
-                fontSize = 10.sp, color = colorOf(p.muted),
+                fontSize = 11.sp, color = colorOf(p.muted),
             )
         }
         Row(Modifier.fillMaxWidth()) {
             for (w in 1..7) {
                 Text(
-                    weekLabel(w), fontSize = 10.sp, color = colorOf(p.muted),
+                    weekLabel(w), fontSize = 11.sp, color = colorOf(p.muted),
                     textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
                 )
             }
@@ -1466,7 +1466,7 @@ private fun androidx.compose.foundation.layout.RowScope.CalCell(
                     } else if (cell.mine > 0) {
                         Box(Modifier.size(4.dp).clip(CircleShape).background(colorOf(p.accent)))
                     }
-                    Text("${cell.count}", fontSize = 8.sp, color = colorOf(p.inkSoft))
+                    Text("${cell.count}", fontSize = 11.sp, color = colorOf(p.inkSoft))
                 }
             } else {
                 Spacer(Modifier.height(11.dp))
@@ -1496,7 +1496,7 @@ private fun RoundTool(label: String, hint: String, onTap: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-        Text(hint, fontSize = 8.sp, color = colorOf(p.muted), maxLines = 1)
+        Text(hint, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
     }
 }
 
@@ -1578,7 +1578,7 @@ private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
                             (m.time_confirmed ?: false) -> t("已确认", "Confirmed")
                             else -> t("时间待定", "Time TBD")
                         },
-                        fontSize = 10.sp, color = colorOf(p.muted),
+                        fontSize = 11.sp, color = colorOf(p.muted),
                     )
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1594,11 +1594,11 @@ private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 if (m.home?.id == s.homeId || m.away?.id == s.homeId) {
-                    Text(t("我的主队", "My club"), fontSize = 9.sp, color = colorOf(p.accent))
+                    Text(t("我的主队", "My club"), fontSize = 11.sp, color = colorOf(p.accent))
                 }
                 Text(
                     t("分享", "Share"),
-                    fontSize = 9.sp, color = colorOf(p.accent),
+                    fontSize = 11.sp, color = colorOf(p.accent),
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(colorOf(p.accentSoft))
@@ -1678,7 +1678,7 @@ private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(t("暂无事件数据", "No event data"), fontSize = 12.sp, color = colorOf(p.muted))
-                    Text(t("赛前或数据源未提供关键时刻", "Not started yet or unavailable from the source"), fontSize = 10.sp, color = colorOf(p.muted))
+                    Text(t("赛前或数据源未提供关键时刻", "Not started yet or unavailable from the source"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1709,7 +1709,7 @@ private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
                                         Box(
                                             Modifier.clip(RoundedCornerShape(6.dp)).background(colorOf(p.accentSoft)).padding(horizontal = 5.dp),
                                         ) {
-                                            Text(e.score_after ?: "", fontSize = 10.sp, color = colorOf(p.accent))
+                                            Text(e.score_after ?: "", fontSize = 11.sp, color = colorOf(p.accent))
                                         }
                                     }
                                 }
@@ -1717,7 +1717,7 @@ private fun MatchDetailSheet(m: McMatch, onDismiss: () -> Unit) {
                                 val assist = if ((e.assist ?: "").isNotEmpty()) " · ${t("助攻", "Assist")} ${s.canonicalName(e.assist ?: "")}" else ""
                                 Text(
                                     "${kindLabel(e)} · $team$assist",
-                                    fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

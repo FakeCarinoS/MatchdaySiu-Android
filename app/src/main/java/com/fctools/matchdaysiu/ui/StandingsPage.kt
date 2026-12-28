@@ -110,7 +110,7 @@ fun StandingsPage() {
                             if (isUcl) {
                                 Text(
                                     t("排序规则", "Rules"),
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     color = colorOf(p.accent),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
@@ -122,7 +122,7 @@ fun StandingsPage() {
                             if (!isUcl && rows.size >= 18) {
                                 Text(
                                     t("分区说明", "Zones"),
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     color = colorOf(p.inkSoft),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
@@ -136,7 +136,7 @@ fun StandingsPage() {
                     if (canNear) {
                         Text(
                             if (nearOnly) t("完整榜", "Full table") else t("主队附近", "Near club"),
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             color = if (nearOnly) colorOf(p.accent) else colorOf(p.inkSoft),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(11.dp))
@@ -174,7 +174,7 @@ fun StandingsPage() {
                         "仅显示主队附近 5 队 · 点击展开完整 ${rows.size} 队积分榜",
                         "Showing 5 clubs near yours · tap for the full ${rows.size}",
                     ),
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = colorOf(p.accent),
                     textAlign = TextAlign.Center,
                     modifier = Modifier
@@ -233,7 +233,7 @@ fun StandingsPage() {
 
 @Composable
 private fun Legend(text: String, colorHex: String) {
-    Text(text, fontSize = 9.sp, color = colorOf(colorHex))
+    Text(text, fontSize = 11.sp, color = colorOf(colorHex))
 }
 
 @Composable
@@ -267,12 +267,12 @@ private fun StandingsHeaderRow() {
         modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("#", Modifier.width(28.dp), fontSize = 10.sp, color = colorOf(p.muted))
-        Text(t("球队", "Club"), Modifier.weight(1f), fontSize = 10.sp, color = colorOf(p.muted))
-        Text(t("场", "P"), Modifier.width(28.dp), fontSize = 10.sp, color = colorOf(p.muted), textAlign = TextAlign.Center)
-        Text(t("胜/平/负", "W/D/L"), Modifier.width(54.dp), fontSize = 10.sp, color = colorOf(p.muted), textAlign = TextAlign.Center)
-        Text(t("净", "GD"), Modifier.width(36.dp), fontSize = 10.sp, color = colorOf(p.muted), textAlign = TextAlign.Center)
-        Text(t("分", "Pts"), Modifier.width(36.dp), fontSize = 10.sp, color = colorOf(p.muted), textAlign = TextAlign.End)
+        Text("#", Modifier.width(28.dp), fontSize = 11.sp, color = colorOf(p.muted))
+        Text(t("球队", "Club"), Modifier.weight(1f), fontSize = 11.sp, color = colorOf(p.muted))
+        Text(t("场", "P"), Modifier.width(28.dp), fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.Center)
+        Text(t("胜/平/负", "W/D/L"), Modifier.width(54.dp), fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.Center)
+        Text(t("净", "GD"), Modifier.width(36.dp), fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.Center)
+        Text(t("分", "Pts"), Modifier.width(36.dp), fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.End)
     }
 }
 

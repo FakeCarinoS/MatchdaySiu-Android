@@ -38,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -317,7 +318,7 @@ fun ProfilePage() {
 
             Text(
                 t("数据为编译期快照，联网可更新", "Bundled snapshot, refreshable online"),
-                fontSize = 9.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
+                fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
             Spacer(Modifier.height(16.dp))
@@ -439,7 +440,7 @@ private fun ProfileCard(
                 Text(s.displayNickname(), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "${compLabel(s.leagueOfHome())} · ${t("第", "#")}${s.rankOf(s.leagueOfHome(), s.homeId)} · ${s.displayName(s.homeId)}",
-                    fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -457,7 +458,7 @@ private fun ProfileCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Logo(s.homeId, 22.dp)
-                Text(t("主队", "Club"), fontSize = 10.sp, color = colorOf(p.inkSoft))
+                Text(t("主队", "Club"), fontSize = 11.sp, color = colorOf(p.inkSoft))
             }
         }
     }
@@ -469,10 +470,11 @@ private fun SmallAction(label: String, onTap: () -> Unit) {
     val p = s.themePalette()
     Box(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(McTokens.RadiusButton))
+            .clickable(onClick = onTap)
+            .minimumInteractiveComponentSize()
+            .height(McTokens.CompactButtonHeight)
             .background(colorOf(p.accentSoft))
-            .clickableNoIndication(onTap)
-            .height(32.dp)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -511,7 +513,7 @@ private fun ProfileFollowSection(followOpen: Boolean, onToggleManage: () -> Unit
                 ) {
                     Logo(id, 28.dp)
                     Text(
-                        s.displayName(id), fontSize = 9.sp,
+                        s.displayName(id), fontSize = 11.sp,
                         color = colorOf(if (isHome) p.accent else p.inkSoft),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                         modifier = Modifier.width(52.dp),
@@ -562,7 +564,7 @@ private fun ProfileFavSection(
             if (matches.isEmpty()) {
                 Text(
                     t("在赛程里左滑任意一场，或长按选择「收藏本场」", "Swipe left on any fixture, or long-press to save it"),
-                    fontSize = 10.sp, color = colorOf(p.muted),
+                    fontSize = 11.sp, color = colorOf(p.muted),
                 )
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -577,7 +579,7 @@ private fun ProfileFavSection(
                         ) {
                             Text(
                                 if (m.is_past ?: false) t("已结束", "FT") else (m.time_cst ?: ""),
-                                fontSize = 10.sp, color = colorOf(p.muted), modifier = Modifier.width(52.dp),
+                                fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.width(52.dp),
                             )
                             Text(
                                 "${s.teamLabel(m.home ?: com.fctools.matchdaysiu.data.McTeamRef(id = "", name = ""))} ${m.home_score ?: ""}:${m.away_score ?: ""} ${s.teamLabel(m.away ?: com.fctools.matchdaysiu.data.McTeamRef(id = "", name = ""))}",
@@ -594,7 +596,7 @@ private fun ProfileFavSection(
             }
         } else {
             if (news.isEmpty()) {
-                Text(t("在动态页长按一条新闻即可收藏", "Long-press a headline in News to save it"), fontSize = 10.sp, color = colorOf(p.muted))
+                Text(t("在动态页长按一条新闻即可收藏", "Long-press a headline in News to save it"), fontSize = 11.sp, color = colorOf(p.muted))
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     news.forEachIndexed { index, item ->
@@ -661,7 +663,7 @@ private fun ProfileMenuRow(icon: String, title: String, desc: String, onTap: () 
             }
         }
         Text(title, fontSize = 13.sp, color = colorOf(p.ink), modifier = Modifier.weight(1f))
-        Text(desc, fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1)
+        Text(desc, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
         Text("›", fontSize = 15.sp, color = colorOf(p.muted))
     }
 }
@@ -725,10 +727,10 @@ private fun AvatarSheet(
                         modifier = Modifier.size(96.dp).clip(CircleShape).border(2.dp, colorOf(withAlpha("#FFFFFF", 0.6)), CircleShape),
                     )
                 }
-                Text(t("圆形裁剪预览", "Circular crop preview"), fontSize = 9.sp, color = colorOf(p.muted))
+                Text(t("圆形裁剪预览", "Circular crop preview"), fontSize = 11.sp, color = colorOf(p.muted))
             } else {
                 ProfileAvatar(96.dp)
-                Text(t("当前头像", "Current avatar"), fontSize = 9.sp, color = colorOf(p.muted))
+                Text(t("当前头像", "Current avatar"), fontSize = 11.sp, color = colorOf(p.muted))
             }
         }
         if (pendingAvatar.isNotEmpty()) {
@@ -778,15 +780,18 @@ private fun AvatarSheet(
 private fun SheetButton(label: String, primary: Boolean, modifier: Modifier = Modifier, onTap: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
+    val shape = RoundedCornerShape(McTokens.RadiusButton)
     Box(
         modifier = modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
+            .clickable(onClick = onTap)
+            .minimumInteractiveComponentSize()
+            .height(McTokens.ButtonHeight)
             .background(colorOf(if (primary) p.accent else p.cardSoft))
-            .border(1.dp, colorOf(if (primary) p.accent else p.line), RoundedCornerShape(12.dp))
-            .clickableNoIndication(onTap),
+            .border(1.dp, colorOf(if (primary) p.accent else p.line), shape)
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = if (primary) Color.White else colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = McTokens.FontLabel, fontWeight = FontWeight.Medium, color = if (primary) Color.White else colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

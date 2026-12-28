@@ -154,13 +154,13 @@ fun StreamImportSheet() {
                     )
                     Text(
                         s.pendingStreamUrl,
-                        fontSize = 10.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        fontSize = 11.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
                     t("选择要关联的比赛，点选后保存并在应用内打开直播。之后也可在比赛详情里观看或更换链接。",
                         "Pick the match this stream is for. It is saved and opened in the in-app player; you can replay or change it from the match details later."),
-                    fontSize = 10.sp, color = colorOf(p.muted),
+                    fontSize = 11.sp, color = colorOf(p.muted),
                 )
                 OutlinedTextField(
                     value = query,
@@ -202,13 +202,13 @@ fun StreamImportSheet() {
                                     )
                                     Text(
                                         "${m.date_cst ?: ""} ${m.time_cst ?: ""} · ${compLabel(m.competition ?: "")}",
-                                        fontSize = 10.sp, color = colorOf(p.muted),
+                                        fontSize = 11.sp, color = colorOf(p.muted),
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(
                                     if (has) t("替换并观看", "Replace & watch") else t("导入并观看", "Import & watch"),
-                                    fontSize = 10.sp, color = colorOf(p.accent),
+                                    fontSize = 11.sp, color = colorOf(p.accent),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(colorOf(p.accentSoft))
@@ -221,7 +221,7 @@ fun StreamImportSheet() {
                 if (s.pendingStreamTitle.isNotBlank()) {
                     Text(
                         "${t("分享标题", "Shared title")}: ${s.pendingStreamTitle}",
-                        fontSize = 9.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        fontSize = 11.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -266,11 +266,11 @@ fun StreamLinkDialog(match: McMatch, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 3,
                 )
-                if (error.isNotEmpty()) Text(error, fontSize = 10.sp, color = colorOf("#C0392B"))
+                if (error.isNotEmpty()) Text(error, fontSize = 11.sp, color = colorOf("#C0392B"))
                 Text(
                     t("支持在网页内可播放的公开直播页；需要登录或专用客户端的平台若无法内嵌，可点“浏览器”外跳观看。",
                         "Works for public live pages that play in a browser; if a platform needs an app/login and fails to embed, use the Browser fallback."),
-                    fontSize = 10.sp, color = colorOf(p.muted),
+                    fontSize = 11.sp, color = colorOf(p.muted),
                 )
                 if (existing != null) {
                     Text(
@@ -401,13 +401,13 @@ fun StreamPlayerOverlay() {
                     )
                     Text(
                         hostOf(url),
-                        fontSize = 9.sp, color = Color(0xFFB8C2CC),
+                        fontSize = 11.sp, color = Color(0xFFB8C2CC),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
                     t("浏览器", "Browser"),
-                    fontSize = 10.sp, color = Color.White,
+                    fontSize = 11.sp, color = Color.White,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color.White.copy(alpha = 0.16f))
@@ -455,7 +455,7 @@ fun StreamManagerSheet(onDismiss: () -> Unit) {
                 Text(
                     t("在浏览器里分享直播页链接到 MatchdaySiu，或在这里粘贴链接后选择比赛。",
                         "Share a live page from your browser to MatchdaySiu, or paste a link here and pick the match."),
-                    fontSize = 10.sp, color = colorOf(p.muted),
+                    fontSize = 11.sp, color = colorOf(p.muted),
                 )
                 OutlinedTextField(
                     value = urlText,
@@ -464,7 +464,7 @@ fun StreamManagerSheet(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 3,
                 )
-                if (error.isNotEmpty()) Text(error, fontSize = 10.sp, color = colorOf("#C0392B"))
+                if (error.isNotEmpty()) Text(error, fontSize = 11.sp, color = colorOf("#C0392B"))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = {
                         val clean = firstHttpUrl(urlText.trim())
@@ -523,13 +523,13 @@ fun StreamManagerSheet(onDismiss: () -> Unit) {
                                             m?.date_cst, m?.time_cst,
                                             hostOf(link.url).ifEmpty { link.url },
                                         ).joinToString(" · "),
-                                        fontSize = 10.sp, color = colorOf(p.muted),
+                                        fontSize = 11.sp, color = colorOf(p.muted),
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(
                                     t("播放", "Play"),
-                                    fontSize = 10.sp, color = colorOf(p.accent),
+                                    fontSize = 11.sp, color = colorOf(p.accent),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(colorOf(p.accentSoft))
@@ -541,7 +541,7 @@ fun StreamManagerSheet(onDismiss: () -> Unit) {
                                 )
                                 Text(
                                     t("删除", "Delete"),
-                                    fontSize = 10.sp, color = colorOf("#C0392B"),
+                                    fontSize = 11.sp, color = colorOf("#C0392B"),
                                     modifier = Modifier
                                         .clickable { s.removeStream(id) }
                                         .padding(horizontal = 6.dp, vertical = 5.dp),

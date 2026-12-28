@@ -24,8 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -329,7 +333,7 @@ private fun exShareText(context: Context, text: String) {
 // ---------------------------------------------------------------------------
 
 private fun Modifier.exCard(s: AppStore): Modifier {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(McTokens.RadiusCard)
     return clip(shape).background(colorOf(s.surface())).border(1.dp, colorOf(s.edgeColor()), shape)
 }
 
@@ -416,20 +420,21 @@ private fun ExploreActionButton(
 ) {
     val s = AppStore.get()
     val p = s.themePalette()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(McTokens.RadiusButton)
     Box(
         modifier = modifier
-            .height(40.dp)
             .clip(shape)
+            .clickable(onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .height(McTokens.ButtonHeight)
             .background(colorOf(if (active) p.accent else s.surface()))
             .border(1.dp, colorOf(if (active) p.accent else p.line), shape)
-            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            fontSize = 12.5.sp,
+            fontSize = McTokens.FontLabel,
             fontWeight = FontWeight.Medium,
             color = if (active) Color.White else colorOf(p.ink),
             maxLines = 1,
@@ -448,7 +453,7 @@ private fun ExploreStatBox(value: String, label: String, modifier: Modifier = Mo
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink), maxLines = 1)
-        Text(label, fontSize = 9.sp, color = colorOf(p.muted), maxLines = 1)
+        Text(label, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
     }
 }
 
@@ -456,7 +461,7 @@ private fun ExploreStatBox(value: String, label: String, modifier: Modifier = Mo
 private fun ExploreInfoRow(label: String, value: String) {
     val p = AppStore.get().themePalette()
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 10.5.sp, color = colorOf(p.muted), modifier = Modifier.width(72.dp))
+        Text(label, fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.width(72.dp))
         Text(value, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink), modifier = Modifier.weight(1f))
     }
 }
@@ -502,24 +507,24 @@ private fun ExplorePlayerRow(item: McExplorePlayer, query: String, onClick: () -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
                 if (s.isFavPlayer(item.id)) {
-                    Text("★", fontSize = 11.sp, color = colorOf(p.accent))
+                    Icon(Icons.Filled.Star, contentDescription = t("已关注", "Following"), tint = colorOf(p.accent), modifier = Modifier.size(13.dp))
                 }
             }
             if (item.subName.isNotEmpty()) {
-                Text(item.subName, fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.subName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val line = buildString {
                 append(item.clubName)
                 if (item.position.isNotEmpty()) append(" · ${posLabel(item.position)}")
             }
-            Text(line, fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line, fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(if (item.value > 0) money(item.value) else "—", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
             if (item.hasSeason) {
-                Text("${item.goals} ${t("球", "G")} · ${item.assists} ${t("助", "A")}", fontSize = 9.sp, color = colorOf(p.muted))
+                Text("${item.goals} ${t("球", "G")} · ${item.assists} ${t("助", "A")}", fontSize = 11.sp, color = colorOf(p.muted))
             } else {
-                Text(t("暂无明细", "No stats"), fontSize = 8.5.sp, color = colorOf(p.muted))
+                Text(t("暂无明细", "No stats"), fontSize = 11.sp, color = colorOf(p.muted))
             }
         }
     }
@@ -544,19 +549,19 @@ private fun ExploreCoachRow(item: McExploreCoach, query: String, onClick: () -> 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ExploreHighlightText(item.name, query, 13.sp, FontWeight.Medium, colorOf(p.ink), Modifier.weight(1f))
                 if (s.isFavCoach(item.id)) {
-                    Text("★", fontSize = 11.sp, color = colorOf(p.accent))
+                    Icon(Icons.Filled.Star, contentDescription = t("已关注", "Following"), tint = colorOf(p.accent), modifier = Modifier.size(13.dp))
                 }
             }
             if (item.subName.isNotEmpty()) {
-                Text(item.subName, fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.subName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 "${item.clubName}${if (item.since.isNotEmpty()) " · ${t("自", "since")} ${item.since}" else if (item.league.isNotEmpty()) " · ${compLabel(item.league)}" else ""}",
-                fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         if (item.clubValue > 0) {
-            Text(money(item.clubValue), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+            Text(money(item.clubValue), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
         }
     }
 }
@@ -579,14 +584,14 @@ private fun ExploreClubRow(item: McExploreClub, query: String, onClick: () -> Un
                 else -> ""
             }
             if (sub.isNotEmpty()) {
-                Text(sub, fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val line = buildString {
                 if (item.league.isNotEmpty()) append(compLabel(item.league))
                 if (item.city.isNotEmpty()) append(" · ${item.city}")
                 if (item.marketValue > 0) append(" · ${money(item.marketValue)}")
             }
-            Text(line, fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line, fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -747,6 +752,16 @@ fun ExplorePage() {
         visibleCount = 30
     }
 
+    fun browseAll(target: String) {
+        tab = target
+        query = ""
+        appliedQuery = ""
+        posFilter = ""
+        subPosFilter = ""
+        leagueFilter = ""
+        visibleCount = 30
+    }
+
     val totalLine = "${t("收录", "Indexed")} ${clubs.size} ${t("家俱乐部", "clubs")} · " +
         "${players.size} ${t("名球员", "players")} · ${coaches.size} ${t("位教练", "coaches")}"
 
@@ -754,7 +769,7 @@ fun ExplorePage() {
         item(key = "ex-title") {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(t("探索", "Explore"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-                Text(totalLine, fontSize = 10.5.sp, color = colorOf(p.muted))
+                Text(totalLine, fontSize = 11.sp, color = colorOf(p.muted))
             }
         }
         item(key = "ex-search") {
@@ -819,11 +834,13 @@ fun ExplorePage() {
         when (tab) {
             EX_PLAYER -> {
                 item(key = "ex-player-count") {
-                    Text("${results.players.size} ${t("条结果", "results")}", fontSize = 10.5.sp, color = colorOf(p.muted))
+                    Text("${results.players.size} ${t("条结果", "results")}", fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 val rows = results.players.take(visibleCount)
                 if (rows.isEmpty()) {
-                    item(key = "ex-player-empty") { ExploreEmpty(tab = EX_PLAYER) }
+                    item(key = "ex-player-empty") {
+                        ExploreEmpty(EX_PLAYER, { browseAll(EX_PLAYER) }, { browseAll(EX_CLUB) })
+                    }
                 }
                 items(rows, key = { "ex-p-${it.id}" }) { item ->
                     ExplorePlayerRow(item, query) { openEntity(EX_PLAYER, item.id, false) }
@@ -837,11 +854,13 @@ fun ExplorePage() {
 
             EX_COACH -> {
                 item(key = "ex-coach-count") {
-                    Text("${results.coaches.size} ${t("条结果", "results")}", fontSize = 10.5.sp, color = colorOf(p.muted))
+                    Text("${results.coaches.size} ${t("条结果", "results")}", fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 val rows = results.coaches.take(visibleCount)
                 if (rows.isEmpty()) {
-                    item(key = "ex-coach-empty") { ExploreEmpty(tab = EX_COACH) }
+                    item(key = "ex-coach-empty") {
+                        ExploreEmpty(EX_COACH, { browseAll(EX_PLAYER) }, { browseAll(EX_CLUB) })
+                    }
                 }
                 items(rows, key = { "ex-c-${it.id}" }) { item ->
                     ExploreCoachRow(item, query) { openEntity(EX_COACH, item.id, false) }
@@ -855,11 +874,13 @@ fun ExplorePage() {
 
             EX_CLUB -> {
                 item(key = "ex-club-count") {
-                    Text("${results.clubs.size} ${t("条结果", "results")}", fontSize = 10.5.sp, color = colorOf(p.muted))
+                    Text("${results.clubs.size} ${t("条结果", "results")}", fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 val rows = results.clubs.take(visibleCount)
                 if (rows.isEmpty()) {
-                    item(key = "ex-club-empty") { ExploreEmpty(tab = EX_CLUB) }
+                    item(key = "ex-club-empty") {
+                        ExploreEmpty(EX_CLUB, { browseAll(EX_PLAYER) }, { browseAll(EX_CLUB) })
+                    }
                 }
                 items(rows, key = { "ex-cl-${it.id}" }) { item ->
                     ExploreClubRow(item, query) { openEntity(EX_CLUB, item.id, false) }
@@ -910,7 +931,7 @@ fun ExplorePage() {
                     item(key = "ex-all-line") {
                         Text(
                             "${results.players.size + results.coaches.size + results.clubs.size} ${t("条结果", "results")}",
-                            fontSize = 10.5.sp, color = colorOf(p.muted),
+                            fontSize = 11.sp, color = colorOf(p.muted),
                         )
                     }
                     if (results.players.isNotEmpty()) {
@@ -932,11 +953,15 @@ fun ExplorePage() {
                         }
                     }
                     if (exResultsEmpty(results)) {
-                        item(key = "ex-all-empty") { ExploreEmpty(tab = EX_ALL) }
+                        item(key = "ex-all-empty") {
+                            ExploreEmpty(EX_ALL, { browseAll(EX_PLAYER) }, { browseAll(EX_CLUB) })
+                        }
                     }
                 } else {
                     item(key = "ex-all-empty-query") {
-                        if (exResultsEmpty(results)) ExploreEmpty(tab = EX_ALL)
+                        if (exResultsEmpty(results)) {
+                            ExploreEmpty(EX_ALL, { browseAll(EX_PLAYER) }, { browseAll(EX_CLUB) })
+                        }
                     }
                     item(key = "ex-home-club") { ExploreHomeClubCard { openEntity(EX_CLUB, s.homeId, false) } }
                     val recents = s.recentItems().filter { hasEntity(it.kind, it.id) }
@@ -1014,7 +1039,8 @@ fun ExplorePage() {
 private fun ExploreMoreButton(remaining: Int, onClick: () -> Unit) {
     val p = AppStore.get().themePalette()
     Box(
-        Modifier.fillMaxWidth().exCard(AppStore.get()).clickable(onClick = onClick).padding(12.dp),
+        Modifier.fillMaxWidth().exCard(AppStore.get()).clickable(onClick = onClick)
+            .minimumInteractiveComponentSize().padding(12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -1025,7 +1051,7 @@ private fun ExploreMoreButton(remaining: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ExploreEmpty(tab: String) {
+private fun ExploreEmpty(tab: String, onBrowsePlayers: () -> Unit, onBrowseClubs: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
     Column(
@@ -1044,8 +1070,12 @@ private fun ExploreEmpty(tab: String) {
         )
         Text(
             t("试试球队名、位置、常用昵称（如“姆总”“魔笛”），或只输入姓名的一部分", "Try a club, position, nickname (e.g. “KDB”), or part of a name"),
-            fontSize = 10.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
+            fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(McTokens.Space8)) {
+            ExploreActionButton(t("浏览全部球员", "Browse players"), false, Modifier.weight(1f), onBrowsePlayers)
+            ExploreActionButton(t("浏览俱乐部", "Browse clubs"), false, Modifier.weight(1f), onBrowseClubs)
+        }
     }
 }
 
@@ -1064,7 +1094,7 @@ private fun ExploreHomeClubCard(onOpen: () -> Unit) {
             Text("${t("我的主队", "Your club")} · ${s.displayName(s.homeId)}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
             Text(
                 "${compLabel(ref?.league ?: "")} · ${t("第", "Rank ")}${ref?.rank ?: 0} · ${ref?.pts ?: 0}${t("分", " pts")}",
-                fontSize = 10.sp, color = colorOf(p.muted),
+                fontSize = 11.sp, color = colorOf(p.muted),
             )
         }
         Text(t("查看资料", "View club"), fontSize = 11.sp, color = colorOf(p.accent))
@@ -1162,7 +1192,7 @@ private fun ExploreDetailPane(
                         ExplorePlayerAvatar(value, 64.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(s.playerName(value.id, value.rawName), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-                            if (value.subName.isNotEmpty()) Text(value.subName, fontSize = 10.5.sp, color = colorOf(p.muted))
+                            if (value.subName.isNotEmpty()) Text(value.subName, fontSize = 11.sp, color = colorOf(p.muted))
                             Text(
                                 "${value.clubName} · ${posLabel(value.position)}${if (value.value > 0) " · ${money(value.value)}" else ""}",
                                 fontSize = 11.sp, color = colorOf(p.inkSoft),
@@ -1187,7 +1217,7 @@ private fun ExploreDetailPane(
                     if (!value.hasSeason) {
                         Text(
                             t("暂无本季详细数据，仅展示身价与基础资料。", "Detailed season stats are not available for this player yet."),
-                            fontSize = 10.sp, color = colorOf(p.muted),
+                            fontSize = 11.sp, color = colorOf(p.muted),
                         )
                     }
                     if (renameOpen) {
@@ -1259,10 +1289,10 @@ private fun ExploreDetailPane(
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(s.coachName(value.id, value.rawName), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-                            if (value.subName.isNotEmpty()) Text(value.subName, fontSize = 10.5.sp, color = colorOf(p.muted))
+                            if (value.subName.isNotEmpty()) Text(value.subName, fontSize = 11.sp, color = colorOf(p.muted))
                             Text(
                                 if (value.since.isNotEmpty()) "${t("执教自", "In charge since")} ${value.since}" else t("上任时间待补充", "Tenure n/a"),
-                                fontSize = 10.5.sp, color = colorOf(p.inkSoft),
+                                fontSize = 11.sp, color = colorOf(p.inkSoft),
                             )
                         }
                     }
@@ -1280,7 +1310,7 @@ private fun ExploreDetailPane(
                                 Text(value.clubName, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink))
                                 Text(
                                     "${compLabel(value.league)}${if (!profile?.stadium.isNullOrEmpty()) " · ${profile?.stadium}" else ""}",
-                                    fontSize = 10.sp, color = colorOf(p.muted),
+                                    fontSize = 11.sp, color = colorOf(p.muted),
                                 )
                             }
                             Text("›", fontSize = 20.sp, color = colorOf(p.muted))
@@ -1297,7 +1327,7 @@ private fun ExploreDetailPane(
                         Column(Modifier.fillMaxWidth().exCard(s).padding(horizontal = 12.dp, vertical = 4.dp)) {
                             honors.take(4).forEach { honor ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(honor.title ?: "", fontSize = 10.5.sp, color = colorOf(p.ink), modifier = Modifier.weight(1f))
+                                    Text(honor.title ?: "", fontSize = 11.sp, color = colorOf(p.ink), modifier = Modifier.weight(1f))
                                     Text("${honor.count ?: 0}×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
                                 }
                             }
@@ -1329,11 +1359,11 @@ private fun ExploreDetailPane(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(value.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
                             if (value.officialName.isNotEmpty() && value.officialName != value.name) {
-                                Text(value.officialName, fontSize = 10.5.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(value.officialName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Text(
                                 "${compLabel(value.league)}${if (value.city.isNotEmpty()) " · ${value.city}" else ""}",
-                                fontSize = 10.5.sp, color = colorOf(p.inkSoft),
+                                fontSize = 11.sp, color = colorOf(p.inkSoft),
                             )
                         }
                     }
@@ -1374,7 +1404,7 @@ private fun ExploreDetailPane(
                         Column(Modifier.fillMaxWidth().exCard(s).padding(horizontal = 12.dp, vertical = 4.dp)) {
                             shown.forEach { honor ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(honor.title ?: "", fontSize = 10.5.sp, color = colorOf(p.ink), modifier = Modifier.weight(1f))
+                                    Text(honor.title ?: "", fontSize = 11.sp, color = colorOf(p.ink), modifier = Modifier.weight(1f))
                                     Text("${honor.count ?: 0}×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
                                 }
                             }
@@ -1411,7 +1441,7 @@ private fun ExploreDetailPane(
                                         verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
                                         Text(line, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink))
-                                        Text("${m.date_cst ?: ""} ${m.time_cst ?: ""}".trim(), fontSize = 10.sp, color = colorOf(p.muted))
+                                        Text("${m.date_cst ?: ""} ${m.time_cst ?: ""}".trim(), fontSize = 11.sp, color = colorOf(p.muted))
                                     }
                                 }
                             }
@@ -1474,7 +1504,7 @@ private fun exMeetings(s: AppStore, clubId: String): List<McMatch> {
 private fun ExploreVsRow(label: String, clubValue: String, homeValue: String) {
     val p = AppStore.get().themePalette()
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 10.5.sp, color = colorOf(p.muted), modifier = Modifier.width(72.dp))
+        Text(label, fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.width(72.dp))
         Text(clubValue, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink), modifier = Modifier.weight(1f))
         Text(homeValue, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorOf(p.inkSoft), modifier = Modifier.weight(1f), textAlign = TextAlign.End)
     }
@@ -1494,11 +1524,11 @@ private fun ExploreTransferRow(tr: McTransfer, clubName: String, onClick: () -> 
                 fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink),
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(exTransferFeeText(tr), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+            Text(exTransferFeeText(tr), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
         }
         Text(
             "$clubName${if (!tr.other_club.isNullOrEmpty()) " ↔ ${tr.other_club}" else ""} · ${tr.date ?: ""}",
-            fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            fontSize = 11.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1514,14 +1544,14 @@ private fun ExploreClubTransferRow(tr: McTransfer) {
                 fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink),
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(exTransferFeeText(tr), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
+            Text(exTransferFeeText(tr), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
         }
         val sub = buildString {
             if (!tr.other_club.isNullOrEmpty()) append(tr.other_club)
             if (!tr.position.isNullOrEmpty()) append(" · ${posLabel(tr.position ?: "")}")
             if (!tr.date.isNullOrEmpty()) append(" · ${tr.date}")
         }
-        if (sub.isNotEmpty()) Text(sub, fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (sub.isNotEmpty()) Text(sub, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1630,7 +1660,7 @@ private fun ExploreComparePane(
                             Modifier.size(52.dp).clip(CircleShape).background(colorOf(s.surfaceSoft())),
                             contentAlignment = Alignment.Center,
                         ) { Text("?", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colorOf(p.muted)) }
-                        Text(t("选择对手", "Pick a rival"), fontSize = 10.5.sp, color = colorOf(p.muted))
+                        Text(t("选择对手", "Pick a rival"), fontSize = 11.sp, color = colorOf(p.muted))
                     }
                 }
             }
@@ -1651,7 +1681,7 @@ private fun ExploreComparePane(
                     }
                     Text(
                         if (candidates.isNotEmpty()) t("优先显示同位置球员", "Same position shown first") else t("没有找到可对比的球员", "No players to compare"),
-                        fontSize = 9.5.sp, color = colorOf(p.muted),
+                        fontSize = 11.sp, color = colorOf(p.muted),
                     )
                     candidates.forEach { item ->
                         Row(
@@ -1668,7 +1698,7 @@ private fun ExploreComparePane(
                                 Text(item.name, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     "${item.clubName}${if (item.position.isNotEmpty()) " · ${posLabel(item.position)}" else ""}",
-                                    fontSize = 9.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Text(if (item.value > 0) money(item.value) else "—", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))
@@ -1754,7 +1784,7 @@ private fun ExploreCompareSide(item: McExplorePlayer, accent: Boolean, modifier:
     ) {
         ExplorePlayerAvatar(item, 46.dp)
         Text(item.name, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        Text(item.clubName, fontSize = 9.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(item.clubName, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1774,7 +1804,7 @@ private fun betterLow(a: Double, b: Double): Boolean {
 private fun CompareStatRow(label: String, aText: String, bText: String, aBetter: Boolean, bBetter: Boolean) {
     val p = AppStore.get().themePalette()
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 10.sp, color = colorOf(p.muted), modifier = Modifier.width(60.dp))
+        Text(label, fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.width(60.dp))
         Text(
             aText, fontSize = 11.sp,
             fontWeight = if (aBetter) FontWeight.Bold else FontWeight.Medium,

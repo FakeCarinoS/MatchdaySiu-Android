@@ -32,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -197,13 +198,13 @@ private fun NamesSettings(s: AppStore) {
                             )
                             Text(
                                 if (item.source.isNotEmpty()) item.source else item.aliasKey,
-                                fontSize = 9.sp, color = colorOf(s.themePalette().muted),
+                                fontSize = 11.sp, color = colorOf(s.themePalette().muted),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Text(
                             t("恢复默认", "Use default"),
-                            fontSize = 10.sp, color = colorOf(s.themePalette().accent),
+                            fontSize = 11.sp, color = colorOf(s.themePalette().accent),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(colorOf(s.themePalette().accentSoft))
@@ -260,7 +261,7 @@ private fun SectionTitle(title: String, trailing: String = "") {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.muted), modifier = Modifier.weight(1f))
         if (trailing.isNotEmpty()) {
-            Text(trailing, fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(trailing, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -277,7 +278,7 @@ private fun SettingsSwitchRow(title: String, desc: String, checked: Boolean, onC
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, fontSize = 13.sp, color = colorOf(p.ink))
             if (desc.isNotEmpty()) {
-                Text(desc, fontSize = 10.sp, color = colorOf(p.muted), lineHeight = 14.sp)
+                Text(desc, fontSize = 11.sp, color = colorOf(p.muted), lineHeight = 14.sp)
             }
         }
         Switch(
@@ -304,7 +305,7 @@ private fun EntryRow(key: String, title: String, desc: String, onTap: () -> Unit
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, fontSize = 13.sp, color = colorOf(p.ink), modifier = Modifier.weight(1f))
-        Text(desc, fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(desc, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("›", fontSize = 15.sp, color = colorOf(p.muted))
     }
 }
@@ -313,18 +314,21 @@ private fun EntryRow(key: String, title: String, desc: String, onTap: () -> Unit
 private fun ActionButton(label: String, primary: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onTap: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
+    val shape = RoundedCornerShape(McTokens.RadiusButton)
     Box(
         modifier = modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
+            .clickable(enabled = enabled, onClick = onTap)
+            .minimumInteractiveComponentSize()
+            .height(McTokens.ButtonHeight)
             .background(colorOf(if (primary) p.accent else p.cardSoft))
-            .border(1.dp, colorOf(if (primary) p.accent else p.line), RoundedCornerShape(12.dp))
-            .clickableNoIndication { if (enabled) onTap() },
+            .border(1.dp, colorOf(if (primary) p.accent else p.line), shape)
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            fontSize = 12.5.sp,
+            fontSize = McTokens.FontLabel,
             fontWeight = FontWeight.Medium,
             color = if (primary) Color.White else colorOf(p.ink),
             maxLines = 1,
@@ -401,7 +405,7 @@ private fun SettingsRoot(s: AppStore, onNavigate: (String) -> Unit) {
     }
     Text(
         t("所有修改即时生效并自动保存", "Changes apply instantly and are saved"),
-        fontSize = 10.sp, color = colorOf(s.themePalette().muted), textAlign = TextAlign.Center,
+        fontSize = 11.sp, color = colorOf(s.themePalette().muted), textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
 }
@@ -576,7 +580,7 @@ private fun WallpaperSettings(s: AppStore) {
             Logo(s.homeId, 34.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(s.displayName(s.homeId), fontSize = 13.sp, color = colorOf(p.ink))
-                Text(t("当前主队", "Current club"), fontSize = 10.sp, color = colorOf(p.muted))
+                Text(t("当前主队", "Current club"), fontSize = 11.sp, color = colorOf(p.muted))
             }
             ActionButton(t("切换主队", "Switch"), modifier = Modifier.width(96.dp)) { s.teamPicker = true }
         }
@@ -631,7 +635,7 @@ private fun MaterialSettings(s: AppStore) {
         }
         Text(
             t("超薄 / 薄 适合悬浮导航；厚 / 超厚 适合弹窗与半模态。", "Ultra thin / thin suit floating navigation; thick / ultra thick suit sheets."),
-            fontSize = 10.sp, color = colorOf(p.muted), modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+            fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
         )
     }
 }
@@ -723,7 +727,7 @@ private fun NotifySettings(s: AppStore) {
                 }
             }
         }
-        Text(t("通知权限需在系统弹窗中允许", "Allow the system prompt"), fontSize = 10.sp, color = colorOf(p.muted))
+        Text(t("通知权限需在系统弹窗中允许", "Allow the system prompt"), fontSize = 11.sp, color = colorOf(p.muted))
     }
 }
 
@@ -771,7 +775,7 @@ private fun DockSettings(s: AppStore) {
                 "dock" -> t("固定使用底部导航栏，宽屏也不切换为侧边栏", "Always use the bottom dock, even on wide screens")
                 else -> t("按屏幕宽度自动选择：手机用底栏、宽屏用侧边栏", "Choose by screen width: dock on phones, side rail on wide screens")
             },
-            fontSize = 10.sp, color = colorOf(p.muted),
+            fontSize = 11.sp, color = colorOf(p.muted),
         )
     }
     if (s.navMode == "rail") {
@@ -803,7 +807,7 @@ private fun DockSettings(s: AppStore) {
                 "dock" -> t("始终显示底部完整导航栏，滚动时不会隐藏", "The full dock stays visible and never hides while scrolling")
                 else -> t("上下滑动时底栏收起为悬浮球，点击悬浮球恢复底栏", "Scroll to hide the dock into a floating ball; tap the ball to restore the dock")
             },
-            fontSize = 10.sp, color = colorOf(p.muted),
+            fontSize = 11.sp, color = colorOf(p.muted),
         )
     }
     SectionTitle(t("底栏顺序", "Dock order"), t("主页固定首位不可移除，其余顺序即底栏顺序", "Home stays pinned first; the rest keep this order"))
@@ -824,7 +828,7 @@ private fun DockSettings(s: AppStore) {
                         if (!s.dockToggle(key)) toast(t("底栏至少保留 2 个板块", "Keep at least 2 sections"))
                     }
                 } else {
-                    Text(t("固定", "Pinned"), fontSize = 10.sp, color = colorOf(p.muted))
+                    Text(t("固定", "Pinned"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
             }
         }
@@ -915,7 +919,7 @@ private fun LiveSettings(s: AppStore) {
         }
         Text(
             if (s.liveNote.isNotEmpty()) s.liveNote else t("使用内嵌快照", "Bundled snapshot"),
-            fontSize = 10.sp, color = colorOf(p.muted), modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+            fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
         )
     }
 }
@@ -995,7 +999,7 @@ private fun DataSettings(s: AppStore) {
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(label, fontSize = 12.sp, color = colorOf(p.ink))
-                    Text(fmtSize(e.size), fontSize = 10.sp, color = colorOf(p.muted))
+                    Text(fmtSize(e.size), fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 Box(
                     Modifier
@@ -1062,7 +1066,7 @@ private fun AboutSettings() {
             Text("v${AppInfo.APP_VERSION} (${AppInfo.APP_BUILD})", fontSize = 11.sp, color = colorOf(p.muted))
             Text(
                 "${s.snapshot.generator_version ?: ""} · ${s.snapshot.season ?: ""}",
-                fontSize = 10.sp, color = colorOf(p.muted),
+                fontSize = 11.sp, color = colorOf(p.muted),
             )
         }
         EntryRow("repo", t("项目仓库", "Repository"), "GitHub") { open(AppInfo.APP_REPO_URL) }
@@ -1074,7 +1078,7 @@ private fun AboutSettings() {
                 "内嵌数据为 2026/27 赛季快照；联网更新使用公开 ESPN 接口并保存在本地。",
                 "Bundled data is a 2026/27 season snapshot; live updates use public ESPN endpoints and stay in local storage.",
             ),
-            fontSize = 10.sp, color = colorOf(p.muted), lineHeight = 15.sp,
+            fontSize = 11.sp, color = colorOf(p.muted), lineHeight = 15.sp,
             modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
         )
         Text(
@@ -1082,7 +1086,7 @@ private fun AboutSettings() {
                 "学习与个人使用项目；数据可能随赛季进程变化。",
                 "A learning and personal-use project; data may change as the season progresses.",
             ),
-            fontSize = 10.sp, color = colorOf(p.muted), lineHeight = 15.sp,
+            fontSize = 11.sp, color = colorOf(p.muted), lineHeight = 15.sp,
             modifier = Modifier.padding(bottom = 6.dp),
         )
     }

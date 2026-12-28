@@ -79,7 +79,7 @@ fun TeamPickerContent(onClose: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Text(
                 "${list.size} ${t("支球队", "clubs")}",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = colorOf(p.muted),
                 modifier = Modifier.padding(end = 34.dp),
             )
@@ -136,7 +136,7 @@ fun TeamPickerContent(onClose: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     t("试试中文名、英文名或缩写", "Try a Chinese name, English name or abbreviation"),
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = colorOf(p.muted),
                 )
             }
@@ -187,7 +187,7 @@ private fun TeamPickerRow(team: McTeamRef, modifier: Modifier = Modifier, onPick
             Text(teamName(team), fontSize = 14.sp, color = colorOf(p.ink), maxLines = 1)
             Text(
                 "${compLabel(team.league ?: "")} · ${t("第", "Rank ")}${team.rank ?: 0} · ${team.pts ?: 0}${t("分", " pts")}",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = colorOf(p.muted),
                 maxLines = 1,
             )
@@ -195,7 +195,7 @@ private fun TeamPickerRow(team: McTeamRef, modifier: Modifier = Modifier, onPick
         if (s.homeId == id) {
             Text(
                 t("当前", "Current"),
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))

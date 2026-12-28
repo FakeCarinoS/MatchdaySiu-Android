@@ -183,7 +183,7 @@ private fun CardHead(icon: String, title: String, trailing: String, tint: String
         if (trailing.isNotEmpty()) {
             Text(
                 trailing,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = if (tint.isNotEmpty()) Color.White else colorOf(p.accent),
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -216,7 +216,7 @@ private fun NextCard(cdText: String, onExport: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(m.date_cst ?: "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-                    Text("${weekLabel(m.weekday_cst ?: 0)} · ${m.time_cst ?: ""}", fontSize = 10.sp, color = colorOf(p.muted))
+                    Text("${weekLabel(m.weekday_cst ?: 0)} · ${m.time_cst ?: ""}", fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 Text(
                     cdText,
@@ -298,7 +298,7 @@ private fun LastCard() {
             }
             val comp = if ((m.competition_name ?: "").isNotEmpty()) m.competition_name ?: "" else compLabel(m.competition ?: "")
             val venue = if (m.home?.id == s.homeId) t("主场", "Home") else t("客场", "Away")
-            Text("${m.date_cst ?: ""} · $comp · $venue", fontSize = 10.sp, color = colorOf(p.muted))
+            Text("${m.date_cst ?: ""} · $comp · $venue", fontSize = 11.sp, color = colorOf(p.muted))
         } else {
             CardBlank(t("暂无已结束的比赛", "No finished matches yet"))
         }
@@ -385,7 +385,7 @@ private fun RowScope.LeaderList(title: String, rows: List<McLeader>) {
     val s = AppStore.get()
     val p = s.themePalette()
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, fontSize = 10.sp, color = colorOf(p.muted))
+        Text(title, fontSize = 11.sp, color = colorOf(p.muted))
         if (rows.isEmpty()) {
             Text("-", fontSize = 11.sp, color = colorOf(p.muted))
         }
@@ -393,7 +393,7 @@ private fun RowScope.LeaderList(title: String, rows: List<McLeader>) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     item.jersey ?: "",
-                    fontSize = 10.sp, color = colorOf(p.accent),
+                    fontSize = 11.sp, color = colorOf(p.accent),
                     modifier = Modifier.width(18.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -479,25 +479,11 @@ private fun SquadCard() {
                                 size = 26.dp,
                                 borderColor = colorOf(withAlpha("#FFFFFF", 0.85)),
                             )
-                            if (!pl.jersey.isNullOrEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .defaultMinSize(minWidth = 15.dp, minHeight = 13.dp)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(colorOf(withAlpha("#000000", 0.68)))
-                                        .padding(horizontal = 3.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        pl.jersey ?: "",
-                                        fontSize = 7.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
+                            JerseyBadge(
+                                jersey = pl.jersey ?: "",
+                                compact = true,
+                                modifier = Modifier.align(Alignment.BottomEnd),
+                            )
                         }
                     }
                 }
@@ -527,9 +513,9 @@ private fun QuickItem(s: AppStore, key: String, edit: Boolean, modifier: Modifie
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(moduleIcon(key, true), contentDescription = null, tint = colorOf(p.accent), modifier = Modifier.size(18.dp))
-        Text(moduleLabel(key), fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1)
+        Text(moduleLabel(key), fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1)
         if (edit) {
-            Text(t("隐藏", "Hide"), fontSize = 8.sp, color = colorOf(p.muted))
+            Text(t("隐藏", "Hide"), fontSize = 11.sp, color = colorOf(p.muted))
         }
     }
 }
@@ -567,7 +553,7 @@ private fun QuickCard(edit: Boolean, s: AppStore) {
         if (edit) {
             val hidden = s.quickHiddenKeys()
             if (hidden.isNotEmpty()) {
-                Text(t("已隐藏", "Hidden"), fontSize = 9.sp, color = colorOf(p.muted), modifier = Modifier.fillMaxWidth())
+                Text(t("已隐藏", "Hidden"), fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.fillMaxWidth())
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -584,7 +570,7 @@ private fun QuickCard(edit: Boolean, s: AppStore) {
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(moduleIcon(key, true), contentDescription = null, tint = colorOf(p.muted), modifier = Modifier.size(11.dp))
-                            Text(moduleLabel(key), fontSize = 9.sp, color = colorOf(p.muted))
+                            Text(moduleLabel(key), fontSize = 11.sp, color = colorOf(p.muted))
                         }
                     }
                 }
@@ -616,7 +602,7 @@ private fun EditBar(key: String, onMove: (Int) -> Unit, onRemove: () -> Unit) {
         ) { Text("↓", fontSize = 13.sp, color = Color.White) }
         Text(
             t("移除", "Remove"),
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             color = colorOf(p.accent),
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))

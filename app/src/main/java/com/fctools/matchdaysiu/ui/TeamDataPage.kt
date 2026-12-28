@@ -208,17 +208,17 @@ private fun StandingCard(standing: McTeamStanding?, key: String, title: String, 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(tint))
             Spacer(Modifier.weight(1f))
-            Text(compLabel(standing?.comp ?: key), fontSize = 10.sp, color = colorOf(p.muted))
+            Text(compLabel(standing?.comp ?: key), fontSize = 11.sp, color = colorOf(p.muted))
         }
         if (standing != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Column(Modifier.width(52.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${standing.rank ?: 0}", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-                    Text(t("排名", "Rank"), fontSize = 9.sp, color = colorOf(p.muted))
+                    Text(t("排名", "Rank"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 Column(Modifier.width(52.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${fmtInt(standing.pts ?: 0.0)}", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = colorOf(tint))
-                    Text(t("积分", "Points"), fontSize = 9.sp, color = colorOf(p.muted))
+                    Text(t("积分", "Points"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
@@ -227,27 +227,27 @@ private fun StandingCard(standing: McTeamStanding?, key: String, title: String, 
                     )
                     Text(
                         "${fmtInt(standing.w ?: 0.0)}${t("胜", "W")} ${fmtInt(standing.d ?: 0.0)}${t("平", "D")} ${fmtInt(standing.l ?: 0.0)}${t("负", "L")}",
-                        fontSize = 10.sp, color = colorOf(p.inkSoft),
+                        fontSize = 11.sp, color = colorOf(p.inkSoft),
                     )
                     val gd = standing.gd ?: 0.0
                     Text(
                         "${fmtInt(standing.gf ?: 0.0)}:${fmtInt(standing.ga ?: 0.0)} · ${t("净", "GD")} ${if (gd > 0) "+" else ""}${fmtInt(gd)}",
-                        fontSize = 10.sp, color = colorOf(p.muted),
+                        fontSize = 11.sp, color = colorOf(p.muted),
                     )
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "${t("场均进球", "Goals/game")} ${fixed2(standing.gf90 ?: 0.0)}",
-                    fontSize = 10.sp, color = colorOf(p.inkSoft),
+                    fontSize = 11.sp, color = colorOf(p.inkSoft),
                 )
                 Text(
                     "${t("场均失球", "Conceded")} ${fixed2(standing.ga90 ?: 0.0)}",
-                    fontSize = 10.sp, color = colorOf(p.inkSoft),
+                    fontSize = 11.sp, color = colorOf(p.inkSoft),
                 )
                 Text(
                     "${t("胜率", "Win rate")} ${fixed0(standing.winRate ?: 0.0)}%",
-                    fontSize = 10.sp, color = colorOf(p.inkSoft),
+                    fontSize = 11.sp, color = colorOf(p.inkSoft),
                 )
             }
             val avg = standing.avg
@@ -256,7 +256,7 @@ private fun StandingCard(standing: McTeamStanding?, key: String, title: String, 
                     "联赛均值：场均进球 ${fixed2(avg?.gf90 ?: 0.0)} · 失球 ${fixed2(avg?.ga90 ?: 0.0)} · 胜率 ${fixed0(avg?.winRate ?: 0.0)}%",
                     "League avg: ${fixed2(avg?.gf90 ?: 0.0)} gf · ${fixed2(avg?.ga90 ?: 0.0)} ga · ${fixed0(avg?.winRate ?: 0.0)}% win",
                 ),
-                fontSize = 9.sp, color = colorOf(p.muted), modifier = Modifier.fillMaxWidth(),
+                fontSize = 11.sp, color = colorOf(p.muted), modifier = Modifier.fillMaxWidth(),
             )
         } else {
             Text(t("暂无该赛事数据", "No data for this competition"), fontSize = 11.sp, color = colorOf(p.muted))
@@ -293,7 +293,7 @@ private fun LeaderRow(item: McLeader, category: String, tint: String) {
             Text(s.playerName(item.id ?: "", item.name ?: ""), fontSize = 13.sp, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "${posLabel(item.position_name ?: "")} · #${item.jersey ?: ""}",
-                fontSize = 9.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         if (category == "value") {
@@ -327,7 +327,7 @@ private fun TransferColumn(
             if (showToggle) {
                 Text(
                     if (showAll) t("收起", "Less") else t("全部", "All"),
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = colorOf(p.accent),
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -358,18 +358,18 @@ private fun TransferRow(item: McTransfer, incoming: Boolean) {
             )
             Text(
                 "${posLabel(item.position ?: "")} · ${s.canonicalName(item.other_club ?: "")}",
-                fontSize = 9.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         val type = item.type ?: ""
         Text(
             if (type.isNotEmpty()) transferTypeLabel(type) else if (incoming) t("转入", "In") else t("转出", "Out"),
-            fontSize = 9.sp, color = colorOf(if (incoming) "#2D7DD2" else p.muted), maxLines = 1,
+            fontSize = 11.sp, color = colorOf(if (incoming) "#2D7DD2" else p.muted), maxLines = 1,
         )
         if (item.fee != null) {
-            Text(money(item.fee ?: 0.0), fontSize = 10.sp, color = colorOf(p.inkSoft), maxLines = 1)
+            Text(money(item.fee ?: 0.0), fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1)
         } else if ((item.market_value ?: 0.0) > 0) {
-            Text(money(item.market_value ?: 0.0), fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1)
+            Text(money(item.market_value ?: 0.0), fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
         }
     }
 }

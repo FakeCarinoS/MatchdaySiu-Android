@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +52,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -350,7 +352,7 @@ fun McChip(
     val s = AppStore.get()
     val p = s.themePalette()
     val toneColor = if (tone.isNotEmpty()) tone else p.accent
-    val radius = if (variant == "segment") 9.dp else 20.dp
+    val radius = if (variant == "segment") McTokens.RadiusChipSegment else McTokens.RadiusChip
     val shape = RoundedCornerShape(radius)
     val bg by animateColorAsState(
         targetValue = if (active) colorOf(toneColor) else colorOf(p.chip), label = "chipBg",
@@ -362,10 +364,11 @@ fun McChip(
     Box(
         modifier
             .clip(shape)
+            .clickable(onClick = onTap)
+            .minimumInteractiveComponentSize()
+            .height(if (compact) McTokens.ChipHeightCompact else McTokens.ChipHeight)
             .background(bg, shape)
             .border(1.dp, borderColor, shape)
-            .clickable(onClick = onTap)
-            .height(if (compact) 30.dp else 34.dp)
             .padding(
                 horizontal = if (compact) 10.dp else 13.dp,
                 vertical = 0.dp,
@@ -377,6 +380,32 @@ fun McChip(
             fontSize = if (compact) 11.sp else 12.sp,
             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
             color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Small jersey-number badge shown at the bottom-right of mini-pitch player avatars. */
+@Composable
+fun JerseyBadge(jersey: String, compact: Boolean = true, modifier: Modifier = Modifier) {
+    if (jersey.isEmpty()) return
+    val shape = RoundedCornerShape(if (compact) 7.dp else 8.dp)
+    Box(
+        modifier = modifier
+            .defaultMinSize(
+                minWidth = if (compact) 15.dp else 18.dp,
+                minHeight = if (compact) 13.dp else 15.dp,
+            )
+            .clip(shape)
+            .background(colorOf(withAlpha("#000000", 0.68)))
+            .padding(horizontal = if (compact) 3.dp else 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            jersey,
+            fontSize = if (compact) 7.5.sp else 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
             maxLines = 1,
         )
     }
@@ -577,7 +606,7 @@ fun PlayerRenameDialog(player: McPlayer, onDismiss: () -> Unit) {
                         "仅保存在本机，中英文界面都会使用该叫法；留空保存会恢复默认名称。",
                         "Saved locally and used in both Chinese and English UI; save empty to restore the default name.",
                     ),
-                    fontSize = 10.sp, color = colorOf(p.muted),
+                    fontSize = 11.sp, color = colorOf(p.muted),
                 )
                 if (current.isNotEmpty()) {
                     Text(

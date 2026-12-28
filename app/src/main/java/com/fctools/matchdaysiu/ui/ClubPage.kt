@@ -74,7 +74,7 @@ fun ClubPage() {
                                 s.homeTeam()?.let { teamName(it) } ?: "",
                                 fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink),
                             )
-                            Text(profile?.official_name ?: "", fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1)
+                            Text(profile?.official_name ?: "", fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 for (color in profile?.colors ?: emptyList()) {
                                     Box(Modifier.size(12.dp).clip(CircleShape).background(colorOf(color)))
@@ -120,7 +120,7 @@ fun ClubPage() {
                             if (honors.size > 8) {
                                 Text(
                                     if (showAll) t("收起", "Less") else t("展开", "All"),
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = colorOf(p.accent),
                                     modifier = Modifier
                                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
@@ -184,7 +184,7 @@ private fun HonorRow(item: McHonor, index: Int, showDivider: Boolean) {
                 Text(item.title ?: "", fontSize = 12.sp, color = colorOf(p.ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     (item.years ?: emptyList()).take(8).joinToString(" · "),
-                    fontSize = 9.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Text("${item.count ?: 0}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colorOf(p.accent))

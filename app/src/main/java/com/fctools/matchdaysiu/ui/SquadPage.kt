@@ -182,7 +182,7 @@ fun SquadPage() {
                 }
                 Text(
                     subLine(),
-                    fontSize = 10.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.sp, color = colorOf(p.muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -246,7 +246,7 @@ private fun SquadHint() {
             "点按球员圆圈：年龄 · 惯用脚 · 本季该位置分钟 · 出场/进球/助攻",
             "Tap a circle: age · foot · role minutes · apps/goals/assists",
         ),
-        fontSize = 10.sp, color = colorOf(p.inkSoft), textAlign = TextAlign.Center,
+        fontSize = 11.sp, color = colorOf(p.inkSoft), textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
@@ -426,22 +426,15 @@ private fun PlayerChip(player: McPlayer, modifier: Modifier = Modifier, onTap: (
                     )
                 }
             }
-            Text(
-                player.jersey ?: "",
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                modifier = Modifier
-                    .offset(x = 1.dp, y = 1.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(colorOf(withAlpha("#000000", 0.7)))
-                    .padding(horizontal = 3.dp, vertical = 0.dp),
+            JerseyBadge(
+                jersey = player.jersey ?: "",
+                compact = false,
+                modifier = Modifier.align(Alignment.BottomEnd).offset(x = 1.dp, y = 1.dp),
             )
         }
         Text(
             s.playerShort(player.id ?: "", player.name ?: ""),
-            fontSize = 9.sp,
+            fontSize = 11.sp,
             color = colorOf(withAlpha("#FFFFFF", 0.96)),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -548,7 +541,7 @@ private fun BenchSection(
                 fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink),
             )
             Spacer(Modifier.weight(1f))
-            Text(t("↑ 本场替补登场", "↑ came on"), fontSize = 9.sp, color = colorOf(p.muted))
+            Text(t("↑ 本场替补登场", "↑ came on"), fontSize = 11.sp, color = colorOf(p.muted))
         }
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
             val bw = maxWidth.value
@@ -629,7 +622,7 @@ private fun BenchChip(player: McPlayer, modifier: Modifier = Modifier, onTap: ()
         }
         Text(
             s.playerShort(player.id ?: "", player.name ?: ""),
-            fontSize = 9.5.sp, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontSize = 11.sp, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.width(66.dp),
         )
     }
@@ -693,7 +686,7 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     "${positionLabel()} · ${footLabel()}",
-                    fontSize = 8.5.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -704,7 +697,7 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
                     )
                     Text(
                         t("改叫法", "Rename"),
-                        fontSize = 9.sp, color = colorOf(p.accent),
+                        fontSize = 11.sp, color = colorOf(p.accent),
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(colorOf(p.accentSoft))
@@ -715,7 +708,7 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
             }
             Text(
                 "#${player.jersey ?: "—"}",
-                fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(colorOf(p.accent))
@@ -730,7 +723,7 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("${player.age ?: "—"} ${t("岁", "yrs")}", fontSize = 10.sp, color = colorOf(p.inkSoft))
+            Text("${player.age ?: "—"} ${t("岁", "yrs")}", fontSize = 11.sp, color = colorOf(p.inkSoft))
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 FootPill(t("左脚", "L"), player.foot == "left")
@@ -745,30 +738,30 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (valueText.isNotEmpty()) {
-                    Text(valueText, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink))
-                    Text(t("身价", "value"), fontSize = 8.5.sp, color = colorOf(p.muted))
+                    Text(valueText, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink))
+                    Text(t("身价", "value"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
                 Spacer(Modifier.weight(1f))
                 if (hasCards) {
                     Text(
                         "$yellow",
-                        fontSize = 9.sp, fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp, fontWeight = FontWeight.Medium,
                         color = colorOf(if (yellow > 0) "#3B3020" else p.muted),
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(colorOf(if (yellow > 0) "#F3C445" else s.surfaceSoft()))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
-                    Text(t("黄", "Y"), fontSize = 8.5.sp, color = colorOf(p.muted))
+                    Text(t("黄", "Y"), fontSize = 11.sp, color = colorOf(p.muted))
                     Text(
                         "$red",
-                        fontSize = 9.sp, fontWeight = FontWeight.Medium, color = Color.White,
+                        fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(colorOf(if (red > 0) "#CF3D3D" else withAlpha("#000000", 0.18)))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
-                    Text(t("红", "R"), fontSize = 8.5.sp, color = colorOf(p.muted))
+                    Text(t("红", "R"), fontSize = 11.sp, color = colorOf(p.muted))
                 }
             }
         }
@@ -785,10 +778,10 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(t("本季该位置", "Season role"), fontSize = 9.sp, color = colorOf(p.muted))
+                Text(t("本季该位置", "Season role"), fontSize = 11.sp, color = colorOf(p.muted))
                 Spacer(Modifier.weight(1f))
-                Text(minutesText, fontSize = 9.5.sp, fontWeight = FontWeight.Medium, color = colorOf(p.accent), maxLines = 1)
-                Text("/ $starts ${t("次首发", "starts")}", fontSize = 9.sp, color = colorOf(p.inkSoft), maxLines = 1)
+                Text(minutesText, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colorOf(p.accent), maxLines = 1)
+                Text("/ $starts ${t("次首发", "starts")}", fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1)
             }
         }
 
@@ -804,7 +797,7 @@ fun PlayerCard(player: McPlayer, season: McPlayer) {
         Text(
             if (isEstimated) t("赛季累计 · 联赛 + 杯赛 + 欧冠 · ≈ 按出场估算", "Season totals · league + cup + UCL · ≈ estimated")
             else t("赛季累计 · 联赛 + 杯赛 + 欧冠", "Season totals · league + cup + UCL"),
-            fontSize = 8.5.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
+            fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
         )
     }
@@ -817,7 +810,7 @@ private fun FootPill(label: String, active: Boolean) {
     val shape = RoundedCornerShape(8.dp)
     Text(
         label,
-        fontSize = 9.sp,
+        fontSize = 11.sp,
         color = if (active) Color.White else colorOf(p.muted),
         modifier = Modifier
             .clip(shape)
@@ -841,6 +834,6 @@ private fun RowScope.StatCell(value: String, label: String) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
-        Text(label, fontSize = 9.sp, color = colorOf(p.muted))
+        Text(label, fontSize = 11.sp, color = colorOf(p.muted))
     }
 }

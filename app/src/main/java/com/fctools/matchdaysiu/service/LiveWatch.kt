@@ -64,7 +64,7 @@ object LiveWatch {
         }
         try {
             val notification = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(com.fctools.matchdaysiu.R.drawable.ic_stat_matchday)
                 .setContentTitle(title)
                 .setContentText(detail)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(detail))

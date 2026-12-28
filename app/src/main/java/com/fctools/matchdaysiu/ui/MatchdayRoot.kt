@@ -302,7 +302,7 @@ private fun SideRail() {
                     )
                     Text(
                         "${compLabel(s.leagueOfHome())} · ${t("第", "Rank ")}${s.homeTeam()?.rank ?: 0}",
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         color = colorOf(withAlpha(p.heroInk, 0.75)),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -322,7 +322,7 @@ private fun SideRail() {
         if (expanded) {
             Text(
                 "v${AppInfo.APP_VERSION}-android",
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 color = colorOf(p.muted),
                 modifier = Modifier.padding(bottom = 8.dp),
             )
@@ -369,7 +369,7 @@ private fun RailItem(key: String, full: Boolean) {
                 if (unread > 0) {
                     Text(
                         "$unread",
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         color = Color.White,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -451,7 +451,7 @@ private fun DockCapsule(s: AppStore, p: com.fctools.matchdaysiu.common.McPalette
                 )
                 Text(
                     moduleShort(key),
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     color = if (selected) Color.White else colorOf(p.inkSoft),
                     maxLines = 1,
@@ -541,7 +541,7 @@ private fun OrbNav(items: List<String>, s: AppStore, p: com.fctools.matchdaysiu.
                         }
                         Text(
                             moduleShort(key),
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = colorOf(p.ink),
                             maxLines = 1,

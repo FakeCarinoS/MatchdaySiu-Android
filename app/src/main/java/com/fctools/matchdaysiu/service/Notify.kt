@@ -71,7 +71,7 @@ object Notify {
         if (!hasPostPermission(context)) return false
         return try {
             val notification = NotificationCompat.Builder(context, channel)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(com.fctools.matchdaysiu.R.drawable.ic_stat_matchday)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setAutoCancel(true)

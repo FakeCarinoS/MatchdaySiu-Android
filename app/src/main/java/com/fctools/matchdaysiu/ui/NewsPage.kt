@@ -129,14 +129,14 @@ fun NewsPage() {
                     Text(t("主队动态", "Team news"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
                     Text(
                         "${s.displayName(s.homeId)} · ${list.size} ${t("条", "articles")}",
-                        fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 val unread = s.unreadCount()
                 if (unread > 0) {
                     Text(
                         "$unread ${t("未读", "unread")}",
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
                         color = Color.White,
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -165,7 +165,7 @@ fun NewsPage() {
                 Text(t("暂无新闻", "No news yet"), fontSize = 13.sp, color = colorOf(p.inkSoft))
                 Text(
                     t("可在设置中开启联网更新，或切换有新闻的主队。", "Enable live updates in settings or switch to a covered club."),
-                    fontSize = 10.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
+                    fontSize = 11.sp, color = colorOf(p.muted), textAlign = TextAlign.Center,
                 )
             }
         } else {
@@ -249,7 +249,7 @@ private fun NewsRow(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         (item.type ?: "Story").uppercase(Locale.ROOT),
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         color = colorOf(p.accent),
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
@@ -258,10 +258,10 @@ private fun NewsRow(
                     )
                     Text(
                         item.label ?: "",
-                        fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(dayOf(item.published ?: ""), fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1)
+                    Text(dayOf(item.published ?: ""), fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1)
                     if (fav) {
                         Icon(Icons.Filled.Star, contentDescription = null, tint = colorOf("#E0B23C"), modifier = Modifier.size(10.dp))
                     }
@@ -276,7 +276,7 @@ private fun NewsRow(
                 )
                 val desc = item.description ?: ""
                 if (desc.isNotEmpty()) {
-                    Text(desc, fontSize = 10.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(desc, fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -381,12 +381,12 @@ private fun NewsReaderView(url: String, title: String, onClose: () -> Unit, onOp
                 )
                 Text(
                     t("应用内阅读 · 已隐藏导航干扰", "In-app reader · navigation hidden"),
-                    fontSize = 9.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 11.sp, color = colorOf(p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 t("浏览器", "Browser"),
-                fontSize = 10.sp, color = colorOf(p.accent),
+                fontSize = 11.sp, color = colorOf(p.accent),
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .background(colorOf(p.accentSoft))
