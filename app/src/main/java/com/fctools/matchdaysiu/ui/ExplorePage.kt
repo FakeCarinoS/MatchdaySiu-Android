@@ -1517,6 +1517,8 @@ private fun ExploreDetailPane(
                             fontSize = 11.sp, color = colorOf(p.muted),
                         )
                     }
+                    PlayerRadarSection(value)
+                    PlayerCareerSection(value)
                     if (renameOpen) {
                         Column(Modifier.fillMaxWidth().exCard(s).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
@@ -1670,6 +1672,7 @@ private fun ExploreDetailPane(
                         ExploreStatBox("${value.squadSize}", t("阵容人数", "Squad"), Modifier.weight(1f))
                         ExploreStatBox("$honorsCount", t("荣誉次数", "Trophies"), Modifier.weight(1f))
                     }
+                    ClubRadarSection(value.id, value.name)
                     Column(Modifier.fillMaxWidth().exCard(s).padding(horizontal = 12.dp, vertical = 4.dp)) {
                         if (value.stadium.isNotEmpty()) ExploreInfoRow(t("主场", "Stadium"), value.stadium)
                         ExploreInfoRow(t("主场容量", "Capacity"), exCapacityText(profile?.capacity))

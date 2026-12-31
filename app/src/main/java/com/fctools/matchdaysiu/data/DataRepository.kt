@@ -138,6 +138,36 @@ object DataRepository {
         }
     }
 
+    // ---------- upstream stats imported from HyperPML/MatchdaySiuuu ----------
+
+    private val clubRadarType = object : TypeToken<McClubRadarFile>() {}.type
+    private val careersType = object : TypeToken<McCareerFile>() {}.type
+    private val playerRadarType = object : TypeToken<McPlayerRadarFile>() {}.type
+
+    fun readClubRadar(context: Context): McClubRadarFile? {
+        return try {
+            gson.fromJson(readAsset(context, "data/club_radar.json"), clubRadarType)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun readPlayerCareers(context: Context): McCareerFile? {
+        return try {
+            gson.fromJson(readAsset(context, "data/player_careers.json"), careersType)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun readPlayerRadar(context: Context): McPlayerRadarFile? {
+        return try {
+            gson.fromJson(readAsset(context, "data/player_radar.json"), playerRadarType)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun jsonObject(text: String): JsonObject? {
         return try {
             val el: JsonElement = JsonParser.parseString(text)
