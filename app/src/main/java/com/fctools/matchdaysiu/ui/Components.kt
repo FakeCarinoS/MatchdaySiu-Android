@@ -522,10 +522,16 @@ fun McAlert(
 // .ics export (SAF)
 // ---------------------------------------------------------------------------
 
+data class IcsOptions(
+    val includePast: Boolean = false,
+    val scope: String = "home",
+    val remind: Boolean = true,
+)
+
 class IcsExportUi(
     val showDialog: State<Boolean>,
     val ask: () -> Unit,
-    val pick: (Boolean) -> Unit,
+    val pick: (IcsOptions) -> Unit,
     val dismiss: () -> Unit,
 )
 
@@ -533,14 +539,17 @@ class IcsExportUi(
 fun rememberIcsExport(): IcsExportUi {
     val context = LocalContext.current
     val s = AppStore.get()
-    val includePast = remember { mutableStateOf(false) }
+    val options = remember { mutableStateOf(IcsOptions()) }
     val showDialog = remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
         if (uri == null) {
             showToast(context, IcsExport.resultMessage("cancel"))
         } else {
             CoroutineScope(Dispatchers.Main.immediate).launch {
-                val result = withContext(Dispatchers.IO) { IcsExport.writeToUri(context, s, uri, includePast.value) }
+                val opt = options.value
+                val result = withContext(Dispatchers.IO) {
+                    IcsExport.writeToUri(context, s, uri, opt.includePast, opt.scope, opt.remind)
+                }
                 showToast(context, IcsExport.resultMessage(result))
             }
         }
@@ -549,11 +558,11 @@ fun rememberIcsExport(): IcsExportUi {
         IcsExportUi(
             showDialog = showDialog,
             ask = { showDialog.value = true },
-            pick = { past ->
-                includePast.value = past
+            pick = { opt ->
+                options.value = opt
                 showDialog.value = false
                 try {
-                    launcher.launch(IcsExport.suggestedName(s))
+                    launcher.launch(IcsExport.suggestedName(s, opt.scope, opt.includePast))
                 } catch (_: Exception) {
                     showToast(context, IcsExport.resultMessage("fail"))
                 }
@@ -563,24 +572,60 @@ fun rememberIcsExport(): IcsExportUi {
     }
 }
 
-/** Shows the export-scope dialog when requested; returns true when visible. */
+/** Export options dialog: match scope, time range and reminder toggle. */
 @Composable
 fun IcsExportDialogHost(ui: IcsExportUi) {
-    if (ui.showDialog.value) {
-        McAlert(
-            title = t("导出日历", "Export calendar"),
-            message = t(
-                "选择导出范围：未来场次带提醒；全部包含已结束比分。",
-                "Pick a range: upcoming games keep reminders; all includes finished results.",
-            ),
-            buttons = listOf(
-                t("仅未开赛", "Upcoming only") to { ui.pick(false) },
-                t("全部（含已结束）", "All (with results)") to { ui.pick(true) },
-                t("取消", "Cancel") to { ui.dismiss() },
-            ),
-            onDismiss = { ui.dismiss() },
-        )
-    }
+    if (!ui.showDialog.value) return
+    val s = AppStore.get()
+    val p = s.themePalette()
+    var scope by remember { mutableStateOf("home") }
+    var includePast by remember { mutableStateOf(false) }
+    var remind by remember { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = { ui.dismiss() },
+        containerColor = colorOf(p.card),
+        title = {
+            Text(t("导出日历", "Export calendar"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("赛程范围", "Matches"), fontSize = 12.sp, color = colorOf(p.muted))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    McChip(t("主队赛程", "My team"), active = scope == "home", compact = true) { scope = "home" }
+                    McChip(t("全部赛事", "All leagues"), active = scope == "all", compact = true) { scope = "all" }
+                }
+                Text(t("时间范围", "Time range"), fontSize = 12.sp, color = colorOf(p.muted))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    McChip(t("仅未开赛", "Upcoming only"), active = !includePast, compact = true) { includePast = false }
+                    McChip(t("全部（含已结束）", "All (with results)"), active = includePast, compact = true) { includePast = true }
+                }
+                Text(t("开球提醒", "Reminder"), fontSize = 12.sp, color = colorOf(p.muted))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    McChip(t("带提醒", "With reminders"), active = remind, compact = true) { remind = true }
+                    McChip(t("不带提醒", "No reminders"), active = !remind, compact = true) { remind = false }
+                }
+                if (scope == "all") {
+                    Text(
+                        t(
+                            "将导出七项赛事的全部场次（含英冠 552 场），文件会更大。",
+                            "Exports all fixtures across seven competitions (including 552 Championship matches); the file will be larger.",
+                        ),
+                        fontSize = 11.sp, color = colorOf(p.muted), lineHeight = 15.sp,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { ui.pick(IcsOptions(includePast, scope, remind)) }) {
+                Text(t("导出", "Export"), fontSize = 13.sp, color = colorOf(p.accent), fontWeight = FontWeight.Medium)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { ui.dismiss() }) {
+                Text(t("取消", "Cancel"), fontSize = 13.sp, color = colorOf(p.muted))
+            }
+        },
+    )
 }
 
 /**
