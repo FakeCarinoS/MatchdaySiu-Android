@@ -1517,8 +1517,7 @@ private fun ExploreDetailPane(
                             fontSize = 11.sp, color = colorOf(p.muted),
                         )
                     }
-                    PlayerRadarSection(value)
-                    PlayerCareerSection(value)
+                    PlayerStatsSection(value)
                     if (renameOpen) {
                         Column(Modifier.fillMaxWidth().exCard(s).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
