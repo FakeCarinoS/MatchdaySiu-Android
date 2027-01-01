@@ -1094,7 +1094,7 @@ private fun NextHeroCard(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("●", fontSize = 7.sp, color = colorOf(p.accent))
-            Text(t("下一场 · ", "Next up · ") + s.displayName(s.homeId), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colorOf(p.inkSoft), modifier = Modifier.weight(1f))
+            Text(if (s.homeId.isEmpty()) t("即将开始", "Next up") else t("下一场 · ", "Next up · ") + s.displayName(s.homeId), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colorOf(p.inkSoft), modifier = Modifier.weight(1f))
             Box(
                 Modifier.clip(RoundedCornerShape(8.dp)).background(colorOf(withAlpha(p.accent, 0.14))).padding(horizontal = 7.dp, vertical = 3.dp),
             ) {
@@ -1139,7 +1139,7 @@ private fun LastHeroCard(m: McMatch, s: AppStore, onOpen: () -> Unit, onCopy: ()
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("●", fontSize = 7.sp, color = colorOf(p.muted))
-            Text(t("上一场 · ", "Last match · ") + s.displayName(s.homeId), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colorOf(p.inkSoft), modifier = Modifier.weight(1f))
+            Text(if (s.homeId.isEmpty()) t("上一场", "Last match") else t("上一场 · ", "Last match · ") + s.displayName(s.homeId), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colorOf(p.inkSoft), modifier = Modifier.weight(1f))
             Box(
                 Modifier.clip(RoundedCornerShape(8.dp)).background(colorOf(p.chip)).padding(horizontal = 7.dp, vertical = 3.dp),
             ) {

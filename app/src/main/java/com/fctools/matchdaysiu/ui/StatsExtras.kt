@@ -5,6 +5,7 @@ package com.fctools.matchdaysiu.ui
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +58,7 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -203,13 +206,11 @@ private fun EmptyNote(text: String, sub: String = "") {
 
 @Composable
 private fun StatsSkeleton() {
-    val p = AppStore.get().themePalette()
-    // simple static placeholders (no animation loop to avoid extra frames while scrolling)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(14.dp)).background(colorOf(p.cardSoft)))
+        ShimmerBox(Modifier.fillMaxWidth().height(180.dp), RoundedCornerShape(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(3) {
-                Box(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(12.dp)).background(colorOf(p.cardSoft)))
+                ShimmerBox(Modifier.weight(1f).height(42.dp), RoundedCornerShape(12.dp))
             }
         }
     }
@@ -358,6 +359,12 @@ private fun RadarPanel(radarPlayer: McPlayerRadar?, gkLayer: String, onLayer: (S
                 t("球员雷达 · RADAR6", "Player radar · RADAR6"),
                 t("FBref 截至 12-14", "FBref to Dec 14"),
             )
+            Footnote(
+                t(
+                    "匹配：${radarPlayer.name ?: ""} · ${radarPlayer.team?.nameZh ?: radarPlayer.team?.name ?: ""} · ${radarPlayer.leagueName ?: ""}",
+                    "Matched: ${radarPlayer.name ?: ""} · ${radarPlayer.team?.name ?: radarPlayer.team?.nameZh ?: ""} · ${radarPlayer.leagueName ?: ""}",
+                ),
+            )
             if (isGk) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     McChip(t("赛季基础", "Season basics"), active = gkLayer == "latest", variant = "segment", compact = true) { onLayer("latest") }
@@ -398,6 +405,7 @@ private fun CareerPanel(cm: McCareerPlayer?) {
     val s = AppStore.get()
     val p = s.themePalette()
     val ctx = LocalContext.current
+    var selectedPoint by remember(cm) { mutableStateOf<Int?>(null) }
     if (cm == null) {
         StatBox {
             EmptyNote(
@@ -433,7 +441,16 @@ private fun CareerPanel(cm: McCareerPlayer?) {
                         Text(euroLabel(peakEur), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colorOf(p.ink))
                     }
                 }
-                CareerValueChart(values)
+                CareerValueChart(values, selectedPoint) { selectedPoint = it }
+                selectedPoint?.let { idx ->
+                    val sv = values.getOrNull(idx)
+                    if (sv != null) {
+                        Text(
+                            "${sv.season ?: ""} · ${sv.date ?: ""} · ${euroLabel(sv.value_eur ?: 0L)}${if (sv.club_name?.isNotEmpty() == true) " · ${sv.club_name}" else ""}",
+                            fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colorOf(p.accent),
+                        )
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${values.first().season ?: ""} → ${values.last().season ?: ""}",
@@ -496,7 +513,11 @@ private fun CareerPanel(cm: McCareerPlayer?) {
 }
 
 @Composable
-private fun CareerValueChart(pts: List<com.fctools.matchdaysiu.data.McCareerValue>) {
+private fun CareerValueChart(
+    pts: List<com.fctools.matchdaysiu.data.McCareerValue>,
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+) {
     val s = AppStore.get()
     val p = s.themePalette()
     val accent = colorOf(p.accent)
@@ -504,7 +525,19 @@ private fun CareerValueChart(pts: List<com.fctools.matchdaysiu.data.McCareerValu
     val vals = pts.map { (it.value_eur ?: 0L).toDouble() }
     val minV = vals.min()
     val maxV = vals.max()
-    Canvas(Modifier.fillMaxWidth().height(124.dp)) {
+    Canvas(
+        Modifier.fillMaxWidth().height(124.dp).pointerInput(pts) {
+            detectTapGestures { off ->
+                if (pts.isEmpty()) return@detectTapGestures
+                val padL = 4.dp.toPx()
+                val padR = 4.dp.toPx()
+                val w = size.width - padL - padR
+                if (w <= 0f) return@detectTapGestures
+                val i = ((off.x - padL) / w * (pts.size - 1)).roundToInt().coerceIn(0, pts.size - 1)
+                onSelect(i)
+            }
+        },
+    ) {
         val padL = 4.dp.toPx()
         val padR = 4.dp.toPx()
         val padT = 12.dp.toPx()
@@ -539,6 +572,7 @@ private fun CareerValueChart(pts: List<com.fctools.matchdaysiu.data.McCareerValu
         drawPath(line, color = accent, style = Stroke(2.dp.toPx()))
         for (i in pts.indices) {
             val c = Offset(xAt(i), yAt(vals[i]))
+            if (selected == i) drawCircle(color = accent.copy(alpha = 0.22f), radius = 8.dp.toPx(), center = c)
             drawCircle(color = Color.White, radius = 3.4.dp.toPx(), center = c)
             drawCircle(color = accent, radius = 2.2.dp.toPx(), center = c)
         }
@@ -553,8 +587,8 @@ private fun CareerValueChart(pts: List<com.fctools.matchdaysiu.data.McCareerValu
 fun PlayerStatsSection(player: McExplorePlayer) {
     val s = AppStore.get()
     val ctx = LocalContext.current
-    var tab by remember(player.id) { mutableStateOf("radar") }
-    var gkLayer by remember(player.id) { mutableStateOf("latest") }
+    val tab = s.playerStatsTab
+    val gkLayer = s.playerStatsGkLayer
     val state by produceState<Triple<Boolean, McPlayerRadar?, McCareerPlayer?>>(
         initialValue = Triple(false, null, null), player.id,
     ) {
@@ -575,8 +609,8 @@ fun PlayerStatsSection(player: McExplorePlayer) {
 
     Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            McChip(t("雷达", "Radar"), active = tab == "radar", variant = "segment", compact = true) { tab = "radar" }
-            McChip(t("生涯", "Career"), active = tab == "career", variant = "segment", compact = true) { tab = "career" }
+            McChip(t("雷达", "Radar"), active = tab == "radar", variant = "segment", compact = true) { s.playerStatsTab = "radar" }
+            McChip(t("生涯", "Career"), active = tab == "career", variant = "segment", compact = true) { s.playerStatsTab = "career" }
             Spacer(Modifier.weight(1f))
             Text(
                 t("数据面板", "Stats panel"),
@@ -586,7 +620,7 @@ fun PlayerStatsSection(player: McExplorePlayer) {
         if (!loaded) {
             StatBox { StatsSkeleton() }
         } else if (tab == "radar") {
-            RadarPanel(radarPlayer, gkLayer) { gkLayer = it }
+            RadarPanel(radarPlayer, gkLayer) { s.playerStatsGkLayer = it }
         } else {
             CareerPanel(career)
         }
@@ -643,7 +677,11 @@ fun ClubRadarSection(clubId: String, clubName: String) {
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     for ((k, sc) in scopes) {
-                        McChip(sc.short_label ?: sc.label ?: k, active = scope == k, variant = "segment", compact = true) { scope = k }
+                        val hasData = sc.teams?.containsKey(clubId) == true
+                        McChip(
+                            (sc.short_label ?: sc.label ?: k) + if (!hasData) " ·" else "",
+                            active = scope == k, variant = "segment", compact = true,
+                        ) { if (hasData) scope = k }
                     }
                 }
                 if (mine == null) {

@@ -581,10 +581,13 @@ private fun WallpaperSettings(s: AppStore) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Logo(s.homeId, 34.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(s.displayName(s.homeId), fontSize = 13.sp, color = colorOf(p.ink))
+                Text(s.homeLabel(), fontSize = 13.sp, color = colorOf(p.ink))
                 Text(t("当前主队", "Current club"), fontSize = 11.sp, color = colorOf(p.muted))
             }
             ActionButton(t("切换主队", "Switch"), modifier = Modifier.width(96.dp)) { s.teamPicker = true }
+        }
+        if (s.homeId.isNotEmpty()) {
+            ActionButton(t("清除主队", "Clear home team"), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { s.clearHome() }
         }
     }
 }

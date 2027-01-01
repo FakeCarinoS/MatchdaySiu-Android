@@ -311,7 +311,7 @@ private fun SideRail() {
                 Logo(s.homeId, 38.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        s.displayName(s.homeId),
+                        s.homeLabel(),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = colorOf(p.heroInk),
@@ -319,7 +319,7 @@ private fun SideRail() {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${compLabel(s.leagueOfHome())} · ${t("第", "Rank ")}${s.homeTeam()?.rank ?: 0}",
+                        if (s.homeId.isEmpty()) t("选择主队", "Choose a team") else "${compLabel(s.leagueOfHome())} · ${t("第", "Rank ")}${s.homeTeam()?.rank ?: 0}",
                         fontSize = 11.sp,
                         color = colorOf(withAlpha(p.heroInk, 0.75)),
                         maxLines = 1,

@@ -184,6 +184,11 @@ class AppStore private constructor() {
     var liveNote by mutableStateOf("")
     var refreshing by mutableStateOf(false)
     var teamPicker by mutableStateOf(false)
+    /** True while the Activity is resumed; used to pause live polling in the background. */
+    var uiActive by mutableStateOf(true)
+    /** Last chosen stats tab / goalkeeper radar layer (kept across player navigation). */
+    var playerStatsTab by mutableStateOf("radar")
+    var playerStatsGkLayer by mutableStateOf("latest")
     var layout by mutableStateOf("compact")
     var widthVp by mutableStateOf(360)
     var heightVp by mutableStateOf(780)
@@ -625,6 +630,19 @@ class AppStore private constructor() {
 
     fun homeTeam(): McTeamRef? = team(homeId)
 
+    /** Display name for the chosen home team; falls back to a readable label when none is chosen. */
+    fun homeLabel(): String = if (homeId.isEmpty()) t("未选择主队", "No team selected") else displayName(homeId)
+
+    /** Back to the "no home team" state (keeps follows/favourites; user can pick again). */
+    fun clearHome() {
+        if (homeId.isEmpty()) return
+        homeId = ""
+        recomputeHome()
+        loadNews()
+        saveSettings()
+        flushSettings()
+    }
+
     fun displayName(id: String): String {
         val team = team(id) ?: return id
         return teamLabel(team)
@@ -799,6 +817,11 @@ class AppStore private constructor() {
         if (homeId.isEmpty()) return null
         val all = matches()
         val now = System.currentTimeMillis()
+        // A live home match always wins over the 24h-retained finished one.
+        for (m in all) {
+            if (m.home?.id != homeId && m.away?.id != homeId) continue
+            if (matchIsLive(m)) return m
+        }
         var recentFinal: McMatch? = null
         var recentMs = 0L
         for (m in all) {

@@ -446,7 +446,7 @@ private fun ProfileCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(s.displayNickname(), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${compLabel(s.leagueOfHome())} · ${t("第", "#")}${s.rankOf(s.leagueOfHome(), s.homeId)} · ${s.displayName(s.homeId)}",
+                    if (s.homeId.isEmpty()) t("尚未选择主队", "No home team selected") else "${compLabel(s.leagueOfHome())} · ${t("第", "#")}${s.rankOf(s.leagueOfHome(), s.homeId)} · ${s.displayName(s.homeId)}",
                     fontSize = 11.sp, color = colorOf(p.inkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

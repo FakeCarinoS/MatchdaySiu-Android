@@ -1382,7 +1382,7 @@ private fun ExploreSearchHints(
 private fun ExploreHomeClubCard(onOpen: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
-    val ref = s.homeTeam()
+    val ref = s.homeTeam() ?: return
     val shape = RoundedCornerShape(McTokens.RadiusCard)
     val aurora = rememberAuroraBrush()
     Row(

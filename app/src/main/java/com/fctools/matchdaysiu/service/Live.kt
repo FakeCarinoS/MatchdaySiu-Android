@@ -439,6 +439,7 @@ object Live {
     }
 
     private var livePollJob: Job? = null
+    private var pollFails = 0
     private val dayFmt = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
 
     private fun rangeDates(): String {
@@ -450,36 +451,73 @@ object Live {
         return "$start-$end"
     }
 
+    /** Delay before the next poll tick: back off on failures, 15s only while live polling. */
+    fun nextInterval(s: AppStore): Long {
+        if (!shouldLivePoll(s)) return 60_000L
+        return if (pollFails > 0) 15_000L * (1 shl minOf(pollFails, 2)) else 15_000L
+    }
+
+    /** Leagues needing a live poll now: live / kickoff-window home matches across all competitions. */
+    private fun liveLeagues(s: AppStore): List<League> {
+        val keys = LinkedHashSet<String>()
+        val now = System.currentTimeMillis()
+        for (m in s.homeMatches) {
+            val c = m.competition ?: ""
+            if (c.isEmpty()) continue
+            val ms = AppStore.parseIso(m.start_utc)
+            val inWindow = s.matchIsLive(m) || (m.is_past != true && ms != null && ms in (now - 180 * 60_000L)..(now + 15 * 60_000L))
+            if (inWindow) keys.add(c)
+        }
+        if (keys.isEmpty()) keys.add(s.leagueOfHome())
+        return LEAGUES.filter { keys.contains(it.key) }
+    }
+
     /**
-     * Lightweight live poll: fetches only the home league's scoreboard for yesterday..tomorrow
-     * (one request per tick) and merges the patches, so 15s polling stays cheap.
-     * On network failure the previous live/matches data is kept and a retry note is shown.
+     * Lightweight live poll: for each league with a live / kickoff-window home match, fetch the
+     * scoreboard for yesterday..tomorrow and merge patches. Usually one request per tick; a home
+     * team with both a domestic and a UCL match polls two leagues concurrently.
+     * On network failure nothing is cleared; a retry note is shown and the next tick backs off.
      */
     fun pollLive() {
         val s = AppStore.get()
         if (s.refreshing) return
-        val homeKey = s.leagueOfHome()
-        val league = LEAGUES.firstOrNull { it.key == homeKey } ?: return
+        val leagues = liveLeagues(s)
+        if (leagues.isEmpty()) return
         livePollJob?.cancel()
         livePollJob = s.scope.launch {
             val proxy = proxyOf(s)
             val mirror = s.mirror.trim().trimEnd('/')
             val site = if (mirror.isNotEmpty()) "$mirror/apis/site/v2/sports/soccer" else SITE_BASE
-            val text = fetchJson("$site/${league.slug}/scoreboard?dates=${rangeDates()}&limit=400", proxy)
-            if (text.isEmpty()) {
+            val dates = rangeDates()
+            val fetched = coroutineScope {
+                leagues.map { league ->
+                    async {
+                        val text = fetchJson("$site/${league.slug}/scoreboard?dates=$dates&limit=400", proxy)
+                        league to text
+                    }
+                }.awaitAll()
+            }
+            var anyOk = false
+            val patches = LinkedHashMap<String, McMatch>()
+            for ((league, text) in fetched) {
+                if (text.isEmpty()) continue
+                val board = jsonObj(text) ?: continue
+                val events = board.arr("events") ?: continue
+                anyOk = true
+                for (ev in events) {
+                    if (!ev.isJsonObject) continue
+                    val patch = patchFrom(league.key, ev.asJsonObject) ?: continue
+                    patches["${league.key}:${patch.event_id ?: ""}"] = patch
+                }
+            }
+            if (!anyOk) {
+                pollFails += 1
                 s.liveNote = com.fctools.matchdaysiu.common.t(
                     "网络波动，仍显示上次数据（重试中）", "Network issue — showing last data (retrying)"
                 )
                 return@launch
             }
-            val board = jsonObj(text) ?: return@launch
-            val events = board.arr("events") ?: return@launch
-            val patches = LinkedHashMap<String, McMatch>()
-            for (ev in events) {
-                if (!ev.isJsonObject) continue
-                val patch = patchFrom(league.key, ev.asJsonObject) ?: continue
-                patches["${league.key}:${patch.event_id ?: ""}"] = patch
-            }
+            pollFails = 0
             if (patches.isEmpty()) return@launch
             s.applyLive(patches, emptyMap(), emptyList())
             val now = Calendar.getInstance()

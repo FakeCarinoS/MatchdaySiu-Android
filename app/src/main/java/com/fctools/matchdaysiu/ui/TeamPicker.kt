@@ -170,6 +170,7 @@ fun TeamPickerContent(onClose: () -> Unit) {
 private fun TeamPickerRow(team: McTeamRef, modifier: Modifier = Modifier, onPick: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
+    val tapHaptic = rememberTapHaptic()
     val shape = RoundedCornerShape(10.dp)
     val id = s.teamIdOf(team)
     Row(
@@ -177,7 +178,7 @@ private fun TeamPickerRow(team: McTeamRef, modifier: Modifier = Modifier, onPick
             .clip(shape)
             .background(colorOf(s.surface()), shape)
             .border(1.dp, colorOf(p.line), shape)
-            .clickable(onClick = onPick)
+            .clickable { tapHaptic(); onPick() }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -312,7 +312,13 @@ private fun NextCard(cdText: String, onExport: () -> Unit) {
     val p = s.themePalette()
     val m = s.homeFocus()
     Column(
-        modifier = Modifier.fillMaxWidth().cardSurface(s).padding(14.dp),
+        modifier = Modifier.fillMaxWidth().cardSurface(s).clickable {
+            val id = m?.id ?: ""
+            if (id.isNotEmpty()) {
+                s.pendingMatchId = id
+                s.module = "fixtures"
+            }
+        }.padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         CardHead(

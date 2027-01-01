@@ -39,8 +39,13 @@ class NextMatchWidget : AppWidgetProvider() {
             if (ids == null || ids.isEmpty()) return
             val zh = s.lang == "zh"
             val views = RemoteViews(context.packageName, R.layout.widget_next)
-            val m = s.homeUpcoming()
-            if (m == null) {
+            val m = s.homeFocus()
+            if (s.homeId.isEmpty()) {
+                views.setTextViewText(R.id.widget_title, if (zh) "暂无主队" else "No home team")
+                views.setTextViewText(R.id.widget_teams, if (zh) "打开应用选择主队" else "Open app to choose a team")
+                views.setTextViewText(R.id.widget_time, "")
+                views.setTextViewText(R.id.widget_countdown, "")
+            } else if (m == null) {
                 views.setTextViewText(R.id.widget_title, if (zh) "下一场" else "Next match")
                 views.setTextViewText(R.id.widget_teams, if (zh) "暂无即将开始的比赛" else "No upcoming match")
                 views.setTextViewText(R.id.widget_time, "")
@@ -48,9 +53,12 @@ class NextMatchWidget : AppWidgetProvider() {
             } else {
                 val club = s.homeTeam()?.name ?: ""
                 val score = if (m.is_past ?: false) (m.score_text ?: "-") else "VS"
+                val titlePrefix = if (s.matchIsLive(m)) (if (zh) "进行中 · " else "Live · ")
+                    else if (m.is_past == true) (if (zh) "上一场 · " else "Last · ")
+                    else (if (zh) "下一场 · " else "Next · ")
                 views.setTextViewText(
                     R.id.widget_title,
-                    (if (zh) "下一场 · " else "Next · ") + club,
+                    titlePrefix + club,
                 )
                 views.setTextViewText(
                     R.id.widget_teams,

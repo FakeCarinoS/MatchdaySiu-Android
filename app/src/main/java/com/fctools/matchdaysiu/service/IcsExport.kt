@@ -50,7 +50,7 @@ object IcsExport {
         lines.add("VERSION:2.0")
         lines.add("PRODID:-//MatchdaySiu//Android//CN")
         lines.add("CALSCALE:GREGORIAN")
-        val name = s.displayName(s.homeId)
+        val name = s.homeLabel()
         val list = matches ?: s.homeMatches
         for (i in list.indices) {
             val m = list[i]

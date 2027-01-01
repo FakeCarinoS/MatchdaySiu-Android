@@ -82,6 +82,18 @@ class MainActivity : ComponentActivity() {
         handleDeepLink(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        val s = AppStore.get()
+        s.uiActive = true
+        if (s.ready && s.netRefresh) Live.refreshLive()
+    }
+
+    override fun onPause() {
+        AppStore.get().uiActive = false
+        super.onPause()
+    }
+
     override fun onDestroy() {
         if (isFinishing) LiveWatch.stop(this)
         super.onDestroy()
@@ -232,10 +244,19 @@ private fun MatchdayHost() {
     // otherwise check every 60s and do the full refresh when the TTL has expired.
     LaunchedEffect(s.ready, s.netRefresh, s.homeId) {
         if (!s.ready) return@LaunchedEffect
+        var wasLive = false
         while (true) {
-            val live = Live.shouldLivePoll(s)
-            kotlinx.coroutines.delay(if (live) 15_000L else 60_000L)
-            if (!s.netRefresh) continue
+            // Pause all network ticking while the app is in the background.
+            if (!s.uiActive) {
+                kotlinx.coroutines.delay(1_000L)
+                continue
+            }
+            val liveNow = Live.shouldLivePoll(s)
+            // Live window just ended: refresh standings/news/stats right away instead of waiting for TTL.
+            if (wasLive && !liveNow) Live.refreshLive(force = true)
+            wasLive = liveNow
+            kotlinx.coroutines.delay(Live.nextInterval(s))
+            if (!s.uiActive || !s.netRefresh) continue
             if (Live.shouldLivePoll(s)) {
                 Live.pollLive()
             } else if (!s.hasFreshLive()) {

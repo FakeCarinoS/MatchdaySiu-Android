@@ -546,6 +546,8 @@ class IcsExportUi(
     val ask: () -> Unit,
     val pick: (IcsOptions) -> Unit,
     val dismiss: () -> Unit,
+    val options: State<IcsOptions>,
+    val update: (IcsOptions) -> Unit,
 )
 
 @Composable
@@ -581,19 +583,19 @@ fun rememberIcsExport(): IcsExportUi {
                 }
             },
             dismiss = { showDialog.value = false },
+            options = options,
+            update = { options.value = it },
         )
     }
 }
 
-/** Export options dialog: match scope, time range and reminder toggle. */
+/** Export options dialog: remembers the last scope/range/reminder choice for this page. */
 @Composable
 fun IcsExportDialogHost(ui: IcsExportUi) {
     if (!ui.showDialog.value) return
     val s = AppStore.get()
     val p = s.themePalette()
-    var scope by remember { mutableStateOf("home") }
-    var includePast by remember { mutableStateOf(false) }
-    var remind by remember { mutableStateOf(true) }
+    val opt = ui.options.value
     AlertDialog(
         onDismissRequest = { ui.dismiss() },
         containerColor = colorOf(p.card),
@@ -604,20 +606,20 @@ fun IcsExportDialogHost(ui: IcsExportUi) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(t("赛程范围", "Matches"), fontSize = 12.sp, color = colorOf(p.muted))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    McChip(t("主队赛程", "My team"), active = scope == "home", compact = true) { scope = "home" }
-                    McChip(t("全部赛事", "All leagues"), active = scope == "all", compact = true) { scope = "all" }
+                    McChip(t("主队赛程", "My team"), active = opt.scope == "home", compact = true) { ui.update(opt.copy(scope = "home")) }
+                    McChip(t("全部赛事", "All leagues"), active = opt.scope == "all", compact = true) { ui.update(opt.copy(scope = "all")) }
                 }
                 Text(t("时间范围", "Time range"), fontSize = 12.sp, color = colorOf(p.muted))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    McChip(t("仅未开赛", "Upcoming only"), active = !includePast, compact = true) { includePast = false }
-                    McChip(t("全部（含已结束）", "All (with results)"), active = includePast, compact = true) { includePast = true }
+                    McChip(t("仅未开赛", "Upcoming only"), active = !opt.includePast, compact = true) { ui.update(opt.copy(includePast = false)) }
+                    McChip(t("全部（含已结束）", "All (with results)"), active = opt.includePast, compact = true) { ui.update(opt.copy(includePast = true)) }
                 }
                 Text(t("开球提醒", "Reminder"), fontSize = 12.sp, color = colorOf(p.muted))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    McChip(t("带提醒", "With reminders"), active = remind, compact = true) { remind = true }
-                    McChip(t("不带提醒", "No reminders"), active = !remind, compact = true) { remind = false }
+                    McChip(t("带提醒", "With reminders"), active = opt.remind, compact = true) { ui.update(opt.copy(remind = true)) }
+                    McChip(t("不带提醒", "No reminders"), active = !opt.remind, compact = true) { ui.update(opt.copy(remind = false)) }
                 }
-                if (scope == "all") {
+                if (opt.scope == "all") {
                     Text(
                         t(
                             "将导出七项赛事的全部场次（含英冠 552 场），文件会更大。",
@@ -629,7 +631,7 @@ fun IcsExportDialogHost(ui: IcsExportUi) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { ui.pick(IcsOptions(includePast, scope, remind)) }) {
+            TextButton(onClick = { ui.pick(opt) }) {
                 Text(t("导出", "Export"), fontSize = 13.sp, color = colorOf(p.accent), fontWeight = FontWeight.Medium)
             }
         },
