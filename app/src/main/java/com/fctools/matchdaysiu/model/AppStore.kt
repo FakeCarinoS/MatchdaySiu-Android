@@ -103,7 +103,7 @@ class AppStore private constructor() {
     var module by mutableStateOf("home")
     var contentTop by mutableStateOf(0)
     var contentBottom by mutableStateOf(0)
-    var homeId by mutableStateOf("83")
+    var homeId by mutableStateOf("")
     var lang by mutableStateOf("zh")
     var theme by mutableStateOf("paper")
     var customBg by mutableStateOf("#EEF3E8")
@@ -291,11 +291,6 @@ class AppStore private constructor() {
                 standingsCache = HashMap()
                 ready = true
                 rebuildIndex()
-                val teams = snapshot.home_teams ?: emptyList()
-                if (teams.isNotEmpty()) {
-                    val preferred = snapshot.default_home_id ?: teams[0].team_id ?: "83"
-                    setHome(preferred)
-                }
                 try {
                     File(app.filesDir, "background.img").let { if (it.exists()) bgUri = it.absolutePath }
                 } catch (e: Exception) {
@@ -305,6 +300,8 @@ class AppStore private constructor() {
                 loadLiveCache()
                 loadNews()
                 loadSettings()
+                recomputeHome()
+                loadNews()
                 loadCustomNames()
                 loadStreamLinks()
                 // Heavy datasets (squads/club/transfers/market/names/cards/stats/news) load after
@@ -740,6 +737,10 @@ class AppStore private constructor() {
     }
 
     fun recomputeHome() {
+        if (homeId.isEmpty()) {
+            homeMatches = emptyList()
+            return
+        }
         val all = baseMatches()
         val list = all.filter { it.home?.id == homeId || it.away?.id == homeId }
             .sortedBy { it.start_utc ?: "" }
@@ -767,6 +768,7 @@ class AppStore private constructor() {
     }
 
     fun homeUpcoming(): McMatch? {
+        if (homeId.isEmpty()) return null
         val key = "$homeId|$matchVersion|$liveAtMs|${System.currentTimeMillis() / 60000}"
         if (key == homeUpKey) return homeUpCache
         homeUpKey = key
@@ -788,7 +790,33 @@ class AppStore private constructor() {
         return best
     }
 
+    /**
+     * Focus match for the home page's "next match" card.
+     * A match confirmed finished (is_past) within the last 24h stays highlighted with its
+     * final score; otherwise the nearest upcoming/live match is used.
+     */
+    fun homeFocus(): McMatch? {
+        if (homeId.isEmpty()) return null
+        val all = matches()
+        val now = System.currentTimeMillis()
+        var recentFinal: McMatch? = null
+        var recentMs = 0L
+        for (m in all) {
+            val mine = m.home?.id == homeId || m.away?.id == homeId
+            if (!mine) continue
+            if (m.is_past != true) continue
+            val ms = parseIso(m.start_utc) ?: continue
+            if (ms > now || ms + 24 * 3_600_000L < now) continue
+            if (recentFinal == null || ms > recentMs) {
+                recentFinal = m
+                recentMs = ms
+            }
+        }
+        return recentFinal ?: homeUpcoming()
+    }
+
     fun homeLastResult(): McMatch? {
+        if (homeId.isEmpty()) return null
         val key = "$homeId|$matchVersion|$liveAtMs|${System.currentTimeMillis() / 60000}"
         if (key == homeLastKey) return homeLastCache
         homeLastKey = key
@@ -1352,6 +1380,7 @@ class AppStore private constructor() {
             try {
                 val map = DataRepository.gson.fromJson(text, Map::class.java) as Map<String, Any?>
                 lang = asStr(map["lang"], "zh")
+                homeId = asStr(map["homeId"], "")
                 theme = asStr(map["theme"], "paper")
                 customBg = asStr(map["customBg"], "#EEF3E8")
                 if (theme == "wall" && bgUri.isNotEmpty()) {
@@ -1433,6 +1462,7 @@ class AppStore private constructor() {
         val p = prefs ?: return
         val map = LinkedHashMap<String, Any>()
         map["lang"] = lang
+        map["homeId"] = homeId
         map["theme"] = theme
         map["customBg"] = customBg
         map["frosted"] = frosted
@@ -1537,7 +1567,7 @@ class AppStore private constructor() {
     // ---------- follows / favorites ----------
     fun followList(): List<String> {
         val out = ArrayList<String>()
-        out.add(homeId)
+        if (homeId.isNotEmpty()) out.add(homeId)
         for (id in followIds) {
             if (id.isNotEmpty() && !out.contains(id)) out.add(id)
         }
@@ -1834,7 +1864,7 @@ class AppStore private constructor() {
         nickname = ""
         avatarUri = ""
         avatarPreset = ""
-        homeId = snapshot.default_home_id ?: "83"
+        homeId = ""
         clearCache("live")
         recomputeHome()
         loadNews()

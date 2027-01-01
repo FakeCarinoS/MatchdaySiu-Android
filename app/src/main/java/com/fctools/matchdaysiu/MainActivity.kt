@@ -228,6 +228,22 @@ private fun MatchdayHost() {
         }
     }
 
+    // Live polling: every 15s while a home match is live or near kickoff (cheap, one league),
+    // otherwise check every 60s and do the full refresh when the TTL has expired.
+    LaunchedEffect(s.ready, s.netRefresh, s.homeId) {
+        if (!s.ready) return@LaunchedEffect
+        while (true) {
+            val live = Live.shouldLivePoll(s)
+            kotlinx.coroutines.delay(if (live) 15_000L else 60_000L)
+            if (!s.netRefresh) continue
+            if (Live.shouldLivePoll(s)) {
+                Live.pollLive()
+            } else if (!s.hasFreshLive()) {
+                Live.refreshLive()
+            }
+        }
+    }
+
     // Keep the home-screen widget in sync (data load, live refresh, club switch).
     LaunchedEffect(s.ready, s.dataVersion, s.homeId, s.lang, s.liveAtMs) {
         com.fctools.matchdaysiu.widget.NextMatchWidget.pushAll(context)

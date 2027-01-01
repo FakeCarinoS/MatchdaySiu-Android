@@ -42,6 +42,7 @@ import com.fctools.matchdaysiu.model.AppStore
 fun ClubPage() {
     val s = AppStore.get()
     val p = s.themePalette()
+    if (s.homeId.isEmpty()) { NoHomeBlock(t("选择主队后查看俱乐部资料与荣誉。", "Choose a home team to see club info and honours.")); return }
     var showAll by remember { mutableStateOf(false) }
     val club = s.club(s.homeId)
     val profile = club?.profile

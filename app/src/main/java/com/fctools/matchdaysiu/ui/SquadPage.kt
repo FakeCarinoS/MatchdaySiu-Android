@@ -73,6 +73,7 @@ private val EMPTY_PLAYER = McPlayer()
 fun SquadPage() {
     val s = AppStore.get()
     val p = s.themePalette()
+    if (s.homeId.isEmpty()) { NoHomeBlock(t("选择主队后查看常用首发与上一场阵容。", "Choose a home team to see the regular XI and last lineup.")); return }
     var tab by remember { mutableStateOf("common") }
     var pinnedId by remember { mutableStateOf("") }
     var pinnedBench by remember { mutableStateOf(false) }

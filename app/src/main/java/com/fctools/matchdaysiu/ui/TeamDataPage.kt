@@ -50,6 +50,7 @@ import java.util.Locale
 fun TeamDataPage() {
     val s = AppStore.get()
     val p = s.themePalette()
+    if (s.homeId.isEmpty()) { NoHomeBlock(t("选择主队后查看队内数据、身价与转会。", "Choose a home team to see squad stats, values and transfers.")); return }
     val expanded = isExpanded(s.layout)
     var category by remember { mutableStateOf("goals") }
     var showAllIn by remember { mutableStateOf(false) }

@@ -305,6 +305,19 @@ fun moduleIcon(key: String, filled: Boolean): ImageVector = when (key) {
 fun ClubHero() {
     val s = AppStore.get()
     val p = s.themePalette()
+    if (s.homeId.isEmpty()) {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(t("暂无主队", "No home team"), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = colorOf(p.ink))
+            Text(
+                t("从五大联赛 96 支球队中选择一支作为主队", "Pick a home team from 96 clubs in the top five leagues"),
+                fontSize = 11.sp, color = colorOf(p.muted),
+            )
+        }
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,

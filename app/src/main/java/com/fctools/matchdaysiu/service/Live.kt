@@ -424,6 +424,73 @@ object Live {
         return LeagueFetch(key = league.key, ok = ok, patches = patches, table = table)
     }
 
+    // ---------------- 15s live polling (home match) ----------------
+
+    /** True while a home match is live, or within the window before/after kickoff where status may flip. */
+    fun shouldLivePoll(s: AppStore): Boolean {
+        val now = System.currentTimeMillis()
+        for (m in s.homeMatches) {
+            if (s.matchIsLive(m)) return true
+            if (m.is_past == true) continue
+            val ms = AppStore.parseIso(m.start_utc) ?: continue
+            if (ms in (now - 180 * 60_000L)..(now + 15 * 60_000L)) return true
+        }
+        return false
+    }
+
+    private var livePollJob: Job? = null
+    private val dayFmt = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+
+    private fun rangeDates(): String {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+        val start = dayFmt.format(cal.time)
+        cal.add(Calendar.DAY_OF_YEAR, 2)
+        val end = dayFmt.format(cal.time)
+        return "$start-$end"
+    }
+
+    /**
+     * Lightweight live poll: fetches only the home league's scoreboard for yesterday..tomorrow
+     * (one request per tick) and merges the patches, so 15s polling stays cheap.
+     * On network failure the previous live/matches data is kept and a retry note is shown.
+     */
+    fun pollLive() {
+        val s = AppStore.get()
+        if (s.refreshing) return
+        val homeKey = s.leagueOfHome()
+        val league = LEAGUES.firstOrNull { it.key == homeKey } ?: return
+        livePollJob?.cancel()
+        livePollJob = s.scope.launch {
+            val proxy = proxyOf(s)
+            val mirror = s.mirror.trim().trimEnd('/')
+            val site = if (mirror.isNotEmpty()) "$mirror/apis/site/v2/sports/soccer" else SITE_BASE
+            val text = fetchJson("$site/${league.slug}/scoreboard?dates=${rangeDates()}&limit=400", proxy)
+            if (text.isEmpty()) {
+                s.liveNote = com.fctools.matchdaysiu.common.t(
+                    "网络波动，仍显示上次数据（重试中）", "Network issue — showing last data (retrying)"
+                )
+                return@launch
+            }
+            val board = jsonObj(text) ?: return@launch
+            val events = board.arr("events") ?: return@launch
+            val patches = LinkedHashMap<String, McMatch>()
+            for (ev in events) {
+                if (!ev.isJsonObject) continue
+                val patch = patchFrom(league.key, ev.asJsonObject) ?: continue
+                patches["${league.key}:${patch.event_id ?: ""}"] = patch
+            }
+            if (patches.isEmpty()) return@launch
+            s.applyLive(patches, emptyMap(), emptyList())
+            val now = Calendar.getInstance()
+            s.liveAt = "${now.get(Calendar.YEAR)}-${(now.get(Calendar.MONTH) + 1).toString().padStart(2, '0')}-" +
+                "${now.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')} " +
+                "${now.get(Calendar.HOUR_OF_DAY).toString().padStart(2, '0')}:${now.get(Calendar.MINUTE).toString().padStart(2, '0')}"
+            s.liveAtMs = now.timeInMillis
+            s.liveNote = com.fctools.matchdaysiu.common.t("实时比分更新中", "Live scores updating")
+        }
+    }
+
     fun refreshLive(force: Boolean = false, onDone: (() -> Unit)? = null) {
         val s = AppStore.get()
         if (!force && s.hasFreshLive()) {

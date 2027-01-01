@@ -64,6 +64,7 @@ import java.util.Locale
 fun NewsPage() {
     val s = AppStore.get()
     val p = s.themePalette()
+    if (s.homeId.isEmpty()) { NoHomeBlock(t("选择主队后查看球队动态与新闻。", "Choose a home team to see team news.")); return }
     val context = LocalContext.current
     val toast = rememberToast()
     var filter by remember { mutableStateOf("all") }

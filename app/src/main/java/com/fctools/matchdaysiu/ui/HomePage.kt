@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -82,7 +83,7 @@ fun HomePage() {
         }
     }
 
-    val cards = s.homeCardList()
+    val cards = if (s.homeId.isEmpty()) emptyList() else s.homeCardList()
     var revealed by remember { mutableStateOf(0) }
     LaunchedEffect(cards) {
         revealed = 0
@@ -94,10 +95,13 @@ fun HomePage() {
 
     ScreenLazyColumn(spacing = 10.dp) {
         item(key = "hero") { ClubHero() }
+        if (s.homeId.isEmpty()) {
+            item(key = "noHome") { NoHomeWelcome() }
+        }
         if (s.favPlayers.isNotEmpty() || s.favCoaches.isNotEmpty() || s.followIds.isNotEmpty()) {
             item(key = "home-follow") { FollowStrip() }
         }
-        item(key = "editHeader") {
+        if (s.homeId.isNotEmpty()) item(key = "editHeader") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (edit) t("编辑主页卡片", "Editing home cards") else t("定制你的主页", "Your home"),
@@ -248,7 +252,9 @@ private fun FollowStrip() {
 }
 
 private fun computeCdText(s: AppStore): String {
-    val m = s.homeUpcoming() ?: return ""
+    val m = s.homeFocus() ?: return ""
+    if (s.matchIsLive(m)) return t("进行中", "LIVE")
+    if (m.is_past == true) return t("已结束", "FT")
     val start = AppStore.parseIso(m.start_utc) ?: return t("时间待确认", "TBD")
     val diff = start - System.currentTimeMillis()
     if (diff <= 0) return t("即将开始", "Starting")
@@ -304,12 +310,18 @@ private fun CardBlank(text: String) {
 private fun NextCard(cdText: String, onExport: () -> Unit) {
     val s = AppStore.get()
     val p = s.themePalette()
-    val m = s.homeUpcoming()
+    val m = s.homeFocus()
     Column(
         modifier = Modifier.fillMaxWidth().cardSurface(s).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CardHead("fixtures", t("下一场 · 主队", "Next match"), compLabel(s.leagueOfHome()), "")
+        CardHead(
+            "fixtures",
+            if (m != null && s.matchIsLive(m)) t("比赛进行中 · 主队", "Live · My team")
+            else if (m != null && m.is_past == true) t("上一场 · 主队", "Last match · My team")
+            else t("下一场 · 主队", "Next match"),
+            compLabel(s.leagueOfHome()), "",
+        )
         if (m != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -335,7 +347,24 @@ private fun NextCard(cdText: String, onExport: () -> Unit) {
                         fontSize = 11.sp, color = colorOf(p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text("VS", fontSize = 11.sp, color = colorOf(p.muted))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (m != null && (s.matchIsLive(m) || m.is_past == true)) {
+                        val score = m.score_text ?: "${m.home_score ?: 0} - ${m.away_score ?: 0}"
+                        Text(
+                            score,
+                            fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                            color = if (s.matchIsLive(m)) colorOf(p.accent) else colorOf(p.ink),
+                        )
+                        if (s.matchIsLive(m)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(colorOf(p.accent)))
+                                Text(t("进行中", "LIVE"), fontSize = 11.sp, color = colorOf(p.accent))
+                            }
+                        }
+                    } else {
+                        Text("VS", fontSize = 11.sp, color = colorOf(p.muted))
+                    }
+                }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Logo(m.away?.id ?: "", 30.dp)
                     Text(
